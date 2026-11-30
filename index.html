@@ -4871,7 +4871,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.52.0";
+var APP_V = "2.56.0";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -17766,11 +17766,14 @@ var RP = { tasks: [], tOk: false, tBusy: false, tab: "rem", k: "", ed: null, sub
   }
   function formHtml(m) {
     var s = ST[m], f = s.f, c = M[m];
-    return '<div class="jm-form" id="kgForm"><h3>' + (f.id ? "Ubah" : "Catat") + " " + esc(c.judul) + '</h3><div class="jm-r">' + c.f.map(function (fd) { return fieldHtml(m, fd, f); }).join("") + "</div>" +
-      '<div class="jm-up"><div><b>Foto kegiatan</b><small>Disimpan di Google Drive dan otomatis ikut di laporan PDF.</small>' + (f.foto || []).map(function (x, i) { return '<span class="jm-ft"><a target="_blank" rel="noopener noreferrer" href="' + esc(x.url) + '">Foto ' + (i + 1) + '</a><button type="button" data-kga="fotodel" data-m="' + m + '" data-i="' + i + '" aria-label="Hapus foto">×</button></span>'; }).join("") + (s.up ? '<small id="kgUp">' + esc(s.up) + "</small>" : "") + '</div><label class="btn ghost small jm-fb">Tambah foto<input type="file" accept="image/*" multiple data-kgfoto="' + m + '" style="position:absolute;opacity:0;width:0;height:0"></label></div>' +
-      (c.ai ? '<div class="row" style="margin:6px 0"><button type="button" class="btn ghost small" data-kga="aikeg" data-m="' + m + '"' + (s.aiBusy ? " disabled" : "") + '>' + (s.aiBusy ? "AI sedang membaca foto…" : "✨ Baca foto dan isi deskripsi otomatis (AI)") + '</button><small style="align-self:center">Otomatis berjalan setelah foto diunggah bila kolom masih kosong. Hasilnya boleh diedit.</small></div>' : "") +
-      (s.msg ? '<p class="jm-msg" role="status">' + esc(s.msg) + "</p>" : "") +
-      '<div class="row"><button type="button" class="btn" data-kga="simpan" data-m="' + m + '">Simpan</button><button type="button" class="btn ghost" data-kga="batal" data-m="' + m + '">Batal</button></div></div>';
+    var up = '<div class="jm-up"><div class="jm-upk"><b>Foto bukti kegiatan</b><small>Maks. 5 foto, disimpan di Google Drive dan ikut di laporan PDF.</small></div><div class="jm-fotos">' + (f.foto || []).map(function (x, i) { return '<span class="jm-ft"><a target="_blank" rel="noopener noreferrer" href="' + esc(x.url) + '" title="Foto ' + (i + 1) + '">' + (x.id ? '<img loading="lazy" alt="Foto ' + (i + 1) + '" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(x.id) + '&sz=w240" onerror="this.remove()">' : "") + '<em>Foto ' + (i + 1) + '</em></a><button type="button" data-kga="fotodel" data-m="' + m + '" data-i="' + i + '" aria-label="Hapus foto">×</button></span>'; }).join("") + '<label class="jm-fb2">+ Ambil / pilih foto<input type="file" accept="image/*" multiple data-kgfoto="' + m + '" style="position:absolute;opacity:0;width:0;height:0"></label></div>' + (s.up ? '<small id="kgUp">' + esc(s.up) + "</small>" : "") + "</div>";
+    function mnt(x) { var p = String(x || "").split(":"); return p.length > 1 && p[0] !== "" ? (+p[0]) * 60 + (+p[1]) : null; }
+    var d1 = mnt(f.mulai), d2 = mnt(f.selesai), dur = d1 != null && d2 != null && d2 > d1 ? (d2 - d1) + " menit" : "";
+    var hasW = c.f.some(function (fd) { return fd.k === "mulai"; });
+    return '<div class="jm-ov" data-kga="batal" data-m="' + m + '"></div><div class="jm-form jm-modal" id="kgForm" role="dialog" aria-modal="true"><div class="jm-mh"><h3>' + (f.id ? "Ubah" : "Catat") + " " + esc(c.judul) + '</h3><button type="button" class="jm-x" data-kga="batal" data-m="' + m + '" aria-label="Tutup">×</button></div><div class="jm-mb">' + up +
+      (c.ai ? '<div class="jm-ai"><button type="button" class="btn ghost small" data-kga="aikeg" data-m="' + m + '"' + (s.aiBusy ? " disabled" : "") + '>' + (s.aiBusy ? "AI sedang membaca foto…" : "✨ Isi deskripsi otomatis dari foto (AI)") + '</button><small>Berjalan otomatis setelah foto diunggah bila kolom kosong. Boleh diedit.</small></div>' : "") +
+      '<div class="jm-r">' + c.f.map(function (fd) { return fieldHtml(m, fd, f); }).join("") + "</div>" + (hasW ? '<div class="jm-dur">Durasi: <b id="kgDur">' + (dur || "–") + "</b></div>" : "") +
+      (s.msg ? '<p class="jm-msg" role="status">' + esc(s.msg) + "</p>" : "") + '</div><div class="jm-mf"><button type="button" class="btn ghost" data-kga="batal" data-m="' + m + '">Batal</button><button type="button" class="btn" data-kga="simpan" data-m="' + m + '">Simpan</button></div></div>';
   }
   async function aiKegiatan(m, auto) {
     var s = ST[m], c = M[m], f = s.f; if (!c.ai || !f || s.aiBusy) return;
@@ -23420,6 +23423,101 @@ var KPV = { st: "muat", d: null, t: 0 };
   /* unduhan PDF memakai tanda tangan yang sudah diisi di layar; bila kosong, jendela tanda tangan muncul saat unduh */
   var _po = lpPdfOpt;
   lpPdfOpt = function () { var o = _po.apply(this, arguments), g = sigAwal(); if (g) { o.sigG = g; o.sigSiap = true; } return o; };
+})();
+
+
+/* ===== v2.53.0: menu Kegiatan Guru (Piket/Bimbingan/Ekstra) rapi: dua kolom di layar lebar, teks ringkas, tombol sejajar ===== */
+(function () {
+  var st = document.createElement("style"); st.id = "pk-rapi";
+  st.textContent =
+    ".jm-wrap{max-width:1240px;width:100%}" +
+    ".pk-b{min-width:0}.pk-b p{max-width:68ch;font-size:14px;line-height:1.55;margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.pk-b p.pk-kf{font-size:12.5px;-webkit-line-clamp:2}.pk-b p.pk-buka{-webkit-line-clamp:unset;display:block}" +
+    ".pk-b .jm-lp{margin-top:6px}.pk-b .jm-lp a{font-size:12.5px;background:#eef2ff;border-radius:999px;padding:2px 10px;text-decoration:none;font-weight:600}" +
+    ".pk-b .jm-ka{margin-top:6px}.pk-b .jm-ka .btn{padding:4px 12px;min-height:32px;font-size:12.5px}" +
+    ".pk-b .pk-k{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pk-more{border:0;background:none;color:#3b4ec8;font-weight:700;font-size:12.5px;cursor:pointer;padding:2px 0;margin-top:2px}" +
+    ".pk-it{grid-template-columns:62px minmax(0,1fr);gap:10px;padding:10px 0}.pk-body{padding:4px 14px 8px}.pk-dh{padding:10px 14px}.pk-dh .btn{margin-left:auto}" +
+    "@media (min-width:900px){.pk-list{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px}.jm-list{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}" +
+    "@media (max-width:899px){.pk-b p{max-width:none}}";
+  document.head.appendChild(st);
+  /* teks panjang dipotong 4 baris; tombol 'Selengkapnya' membuka penuh */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".pk-more"); if (!b) return;
+    var p = b.previousElementSibling; if (!p) return;
+    var o = p.classList.toggle("pk-buka"); b.textContent = o ? "Ringkas" : "Selengkapnya";
+  });
+  function tandai() {
+    document.querySelectorAll(".pk-b > p:not(.pk-kf):not([data-pk])").forEach(function (p) {
+      p.setAttribute("data-pk", "1");
+      if (p.scrollHeight > p.clientHeight + 2) { var b = document.createElement("button"); b.type = "button"; b.className = "pk-more"; b.textContent = "Selengkapnya"; p.insertAdjacentElement("afterend", b); }
+    });
+  }
+  new MutationObserver(function () { clearTimeout(tandai._t); tandai._t = setTimeout(tandai, 60); }).observe(document.body, { childList: true, subtree: true });
+})();
+
+
+/* ===== v2.54.0: Kegiatan Guru lebih minimalis ===== */
+(function () {
+  var st = document.createElement("style"); st.id = "pk-min";
+  st.textContent =
+    ".pk-list{gap:10px}.pk-day{border-radius:12px;box-shadow:none;border:1px solid #e5e7eb;background:#fff}" +
+    ".pk-dh{background:#fff;border-bottom:1px solid #eef0f4;padding:8px 12px;gap:8px}" +
+    ".pk-d{flex-direction:row;gap:4px;min-width:0;padding:0;background:none;color:#1e293b;align-items:baseline}.pk-d b{font-size:18px}.pk-d small{font-size:12px;opacity:.7;color:#475569}" +
+    ".pk-ht h3{font-size:13px;font-weight:600;color:#64748b}.pk-ch{margin-top:2px}.pk-chip{border:0;background:#f1f5f9;color:#475569;padding:1px 8px;font-weight:600;font-size:11px}" +
+    ".pk-dh .btn{border:0;background:#f1f5f9;color:#334155;padding:3px 10px;min-height:28px;font-size:12px;box-shadow:none}" +
+    ".pk-body{padding:0 12px}.pk-it{grid-template-columns:44px minmax(0,1fr);gap:8px;padding:8px 0}" +
+    ".pk-t{background:none;padding:0;align-items:flex-start;font-size:12.5px}.pk-t small{font-size:11px}" +
+    ".pk-c{background:none;border:0;color:#92400e;padding:0;font-size:12px;font-weight:700}" +
+    ".pk-b p{font-size:13px;line-height:1.5;color:#334155;-webkit-line-clamp:3;margin:2px 0 0}.pk-b p.pk-kf{font-size:11.5px;color:#94a3b8;-webkit-line-clamp:1}" +
+    ".pk-more{display:block;font-size:11.5px;margin:0;padding:0;min-height:0!important;height:auto;line-height:1.3}" +
+    ".pk-b .jm-lp{margin-top:3px;gap:4px 10px}.pk-b .jm-lp a{background:none;padding:0;font-size:11.5px;text-decoration:underline;font-weight:500}" +
+    ".pk-b .jm-ka{margin-top:2px;gap:2px}.pk-b .jm-ka .btn{border:0;background:none;box-shadow:none;padding:2px 8px 2px 0;min-height:24px;font-size:11.5px;font-weight:600;color:#3b4ec8}.pk-b .jm-ka .btn+.btn{color:#b91c1c!important}" +
+    ".jm-k{border-radius:12px;box-shadow:none;border:1px solid #e5e7eb;padding:10px 12px;gap:4px}";
+  document.head.appendChild(st);
+})();
+
+
+/* ===== v2.55.0: Kegiatan Guru bergaya jadwal mingguan: satu baris per hari, kegiatan berjajar sebagai kartu ===== */
+(function () {
+  var st = document.createElement("style"); st.id = "pk-minggu";
+  st.textContent =
+    "@media (min-width:760px){" +
+    ".pk-list{grid-template-columns:1fr!important;gap:10px}" +
+    ".pk-day{display:grid;grid-template-columns:190px minmax(0,1fr);border-radius:16px;border:1px solid #e3e8f4;background:#fff}" +
+    ".pk-dh{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;padding:12px 14px;background:#f8faff;border-bottom:0;border-right:1px solid #e3e8f4}" +
+    ".pk-d{flex-direction:row;gap:5px;align-items:baseline}.pk-d b{font-size:26px;line-height:1;color:#1e2a6b}.pk-d small{font-size:12px;color:#64748b;opacity:1}" +
+    ".pk-ht{flex:none;width:100%}.pk-ht h3{font-size:13px;font-weight:700;color:#334155}.pk-ch{margin-top:4px}" +
+    ".pk-dh .btn{margin-left:0;width:100%;justify-content:center;background:#eef2ff;color:#3b4ec8}" +
+    ".pk-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;padding:10px;align-content:start}" +
+    ".pk-it{display:flex;flex-direction:column;gap:3px;padding:9px 11px;border:0;border-left:4px solid #3b5bdb;border-radius:10px;background:#f1f5ff}" +
+    ".pk-it:first-child{border-top:0}" +
+    ".pk-t{flex-direction:row;gap:6px;align-items:baseline;padding:0;order:0}.pk-t b{font-size:13px}.pk-t small:before{content:'–  '}" +
+    ".pk-b{display:flex;flex-direction:column;min-width:0}.pk-b .pk-k{order:-1}" +
+    ".pk-b p{-webkit-line-clamp:4}.pk-more{align-self:flex-start;text-align:left}" +
+    "}" +
+    "@media (max-width:759px){.pk-it{border-left:4px solid #3b5bdb;padding-left:10px;border-radius:8px;background:#f1f5ff;margin:6px 0}.pk-t{flex-direction:row;gap:6px}}";
+  document.head.appendChild(st);
+})();
+
+
+/* ===== v2.56.0: formulir kegiatan sebagai jendela dialog ringkas ===== */
+(function () {
+  var st = document.createElement("style"); st.id = "kg-modal";
+  st.textContent =
+    ".jm-ov{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:900}" +
+    ".jm-modal{position:fixed;z-index:901;left:50%;top:50%;transform:translate(-50%,-50%);width:min(580px,94vw);max-height:92vh;display:flex!important;flex-direction:column;gap:0!important;padding:0!important;border:0!important;border-radius:20px!important;box-shadow:0 30px 70px -20px rgba(0,0,0,.55);overflow:hidden}" +
+    ".jm-mh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #eef0f4}.jm-mh h3{font-size:16px;margin:0}.jm-x{border:0;background:#f1f5f9;border-radius:50%;width:32px;height:32px;font-size:20px;line-height:1;cursor:pointer;color:#475569}" +
+    ".jm-mb{overflow:auto;padding:14px 18px;display:grid;gap:12px;align-content:start}.jm-mf{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px;border-top:1px solid #eef0f4;background:#fafbff}" +
+    ".jm-up{display:grid;gap:8px;border:1px dashed #cbd5e1;border-radius:14px;padding:10px 12px;background:#fafbff}.jm-upk{display:grid;gap:1px}.jm-upk b{font-size:13px}.jm-upk small{color:#64748b;font-size:11.5px}" +
+    ".jm-fotos{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.jm-fotos .jm-ft{position:relative;width:92px;height:76px;border-radius:10px;overflow:hidden;border:1px solid #e2e8f0;background:#e2e8f0;display:block;padding:0}.jm-fotos .jm-ft a{display:block;width:100%;height:100%;text-decoration:none}.jm-fotos .jm-ft img{width:100%;height:100%;object-fit:cover;display:block}.jm-fotos .jm-ft em{position:absolute;left:4px;bottom:4px;background:rgba(15,23,42,.7);color:#fff;font:600 10.5px system-ui;padding:1px 6px;border-radius:99px;font-style:normal}.jm-fotos .jm-ft button{position:absolute;top:3px;right:3px;width:20px;height:20px;border:0;border-radius:50%;background:rgba(15,23,42,.75);color:#fff;font-size:14px;line-height:1;cursor:pointer;padding:0}" +
+    ".jm-fb2{display:flex;align-items:center;justify-content:center;min-width:130px;height:76px;border-radius:10px;background:#7c3aed;color:#fff;font-weight:700;font-size:13px;cursor:pointer;position:relative}" +
+    ".jm-ai{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.jm-ai small{color:#64748b;font-size:11.5px}.jm-dur{font-size:13px;color:#475569;background:#f0fdf4;border-radius:10px;padding:8px 12px}.jm-dur b{color:#047857}" +
+    "@media (max-width:560px){.jm-modal{width:100vw;max-height:100vh;border-radius:0!important}}";
+  document.head.appendChild(st);
+  document.addEventListener("input", function (e) {
+    var t = e.target; if (!t || !t.matches || !t.matches('[data-f="mulai"],[data-f="selesai"]')) return;
+    var g = function (k) { var el = document.querySelector('#kgForm [data-f="' + k + '"]'); var p = el && el.value ? el.value.split(":") : null; return p ? (+p[0]) * 60 + (+p[1]) : null; }, a = g("mulai"), b = g("selesai"), d = document.getElementById("kgDur");
+    if (d) d.textContent = a != null && b != null && b > a ? (b - a) + " menit" : "–";
+  });
 })();
 
 
