@@ -4871,7 +4871,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.46.0";
+var APP_V = "2.50.0";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -16399,14 +16399,25 @@ async function nxMuat(paksa) {
 }
 /* nilai rata-rata Matriks Keaktifan (rumus sama dengan tabel Matriks Keaktifan) */
 function nxMatriks(kl, n, best) {
+  /* Keaktifan = akumulasi belajar di LMS: membaca materi (waktu baca dan selesai membaca), mengerjakan evaluasi, menanggapi di forum, tanggapan modul (teks, video, rangkuman), dan evaluasi akhir */
   try {
     if (!MD.ok || !MD.pa || !MX.d) return null;
     var mods = mdSort(MD.data.modul).filter(function (m) { return m.tampil && m.bahan.length && (!m.kelas.length || m.kelas.indexOf(kl) >= 0); });
-    var pr = mdProgSiswa(n, kl), ps = mods.map(function (m) { return mdModulProg(m, pr); }), L1 = function (v) { return String(v || "").trim().length; };
+    var pr = mdProgSiswa(n, kl), L1 = function (v) { return String(v || "").trim().length; };
+    var ps = mods.map(function (m) {
+      var P = ((pr && pr.m) || {})[m.id] || {}, tot = 0, got = 0;
+      m.bahan.forEach(function (b) {
+        var p = P[b.id] || {};
+        if (b.materi && b.materi.on) { tot++; if (p.md) got += 1; else { var mn = Math.max(1, Math.round((b.materi.menit || 0) * 60)); got += Math.min(0.9, (p.s || 0) / mn); } }
+        if (b.kuis && b.kuis.on) { tot++; if (mdKuisSelesai(b, p)) got += 1; else if (p.k) got += 0.5; }
+        if (b.forum && b.forum.on) { tot++; if (p.f) got += 1; }
+      });
+      return tot ? Math.round(got / tot * 100) : 0;
+    });
     var t = {}, ada = 0; (MX.tg || []).forEach(function (x) { if (x && x.kelas === kl && x.nama === n) t = x; });
     (MX.ts || []).forEach(function (x) { if (x && x.kelas === kl && x.nama === n && !x.grup) ada = 1; });
     var act = (L1(t.teks) >= 1) + (L1(t.video) >= 1) + (L1(t.rangkuman) >= 1) + ada;
-    var pcts = ps.map(function (x) { return x.pct; }).concat([best == null ? 0 : (best >= KKM ? 100 : 50), Math.round(act / 4 * 100)]);
+    var pcts = ps.concat([best == null ? 0 : (best >= KKM ? 100 : 50), Math.round(act / 4 * 100)]);
     return Math.round(pcts.reduce(function (a, c) { return a + c; }, 0) / pcts.length);
   } catch (e) { return null; }
 }
@@ -16415,6 +16426,7 @@ function nxMatriks(kl, n, best) {
   nlBaris = function (semua) {
     var rows = _nb(semua);
     rows.forEach(function (r) {
+      r.nm = null; r.det = [];   /* modul hanya penyaji materi, tanpa nilai */
       var x = NX.by[nxKey(r.kelas, r.nama)] || { tg: [], tgN: [], kl: [], ds: [], fr: [], rem: [], pen: [] }, a = NX.abs[nxKey(r.kelas, r.nama)];
       r.ev = r.attempts && r.attempts.length ? bestOf(r.attempts) : null; r.evAsli = r.ev;
       r.rem = x.rem.length ? Math.max.apply(null, x.rem) : null; r.pen = x.pen.length ? Math.max.apply(null, x.pen) : null;
@@ -16475,7 +16487,7 @@ function nxMatriks(kl, n, best) {
     var ada = function (f, t) { var kl = {}; rows.forEach(function (r) { if (r[f] != null) kl[r.kelas] = 1; }); var ks = Object.keys(kl); if (!ks.length) return ""; return cp(rows.filter(function (r) { return kl[r.kelas] && r[f] == null; }).length, t); };
     var cp = function (n, t) { return '<span class="chip ' + (n ? "bad" : "ok") + '">' + t + ": <b>" + n + "</b></span>"; };
     var belum = '<div class="panel stack nx-box"><b>Siswa yang belum mengerjakan' + (S.filter ? " (kelas " + esc(S.filter) + ")" : "") + ": " + kosong.length + " dari " + tot + " siswa</b><span class=\"hint\">Belum mengerjakan sama sekali = belum punya nilai evaluasi, modul, tugas, diskusi, maupun forum. Rincian per penilaian (Tugas, Diskusi, dan Forum hanya ditampilkan untuk kelas yang memang sudah ada nilainya, sebab guru tidak selalu memberi tugas/forum di setiap kelas):</span><div class=\"row\" style=\"gap:6px;flex-wrap:wrap\">" +
-      cp(hit(function (r) { return r.ev == null; }), "Belum Evaluasi") + cp(hit(function (r) { return r.nm == null; }), "Belum Modul") + ada("tg", "Belum Tugas") + ada("ds", "Belum Diskusi") + ada("fr", "Belum Forum") + "</div>" +
+      cp(hit(function (r) { return r.ev == null; }), "Belum Evaluasi") + ada("tg", "Belum Tugas") + ada("ds", "Belum Diskusi") + ada("fr", "Belum Forum") + "</div>" +
       (kosong.length ? "<details><summary>Lihat nama " + kosong.length + " siswa</summary><div class=\"nx-nm\">" + kosong.map(function (r) { return "<span>" + esc(r.nama) + " <small>(" + esc(r.kelas) + ")</small></span>"; }).join("") + "</div></details>" : "") + "</div>";
     return h.replace(/(<p class="hint" id="nlMsg"[^>]*><\/p>)/, "$1" + belum + info);
   };
@@ -20354,14 +20366,14 @@ MENU_GURU.forEach(function (x) { if (x[0] === "kokkel") x[1] = "Kokurikuler"; if
 /* ===== v2.18.0: NILAI RAPOR - rekap nilai akhir berbobot dari seluruh penilaian dan kegiatan + perkembangan siswa ===== */
 var NR = { kelas: "X-1", sel: "", d: null, busy: false, err: "", msg: "", muat: false, w: null, man: {}, ed: null };
 PH.nilairapor = ["chart", "i3", "#047857,#4338ca"];
-var NR_KOMP = [["ev", "Evaluasi", "Evaluasi (kuis dan evaluasi modul)"], ["sm", "Sumatif", "Ujian sumatif"], ["nm", "Modul", "Nilai modul (rata-rata)"], ["tg", "Tugas", "Tugas"], ["ds", "Diskusi", "Diskusi kelompok"], ["fr", "Forum", "Forum diskusi"], ["ab", "Hadir", "Kehadiran (%)"], ["kt", "Aktif", "Keaktifan (%)"], ["gr", "Tambahan", "Nilai tambahan guru (sikap, praktik, kokurikuler, dll.)"]];
-function nrBobotAwal() { return { ev: 1, sm: 1, nm: 1, tg: 1, ds: 1, fr: 1, ab: 1, kt: 1, gr: 0 }; }
+var NR_KOMP = [["ev", "Evaluasi", "Evaluasi (kuis dan evaluasi modul)"], ["sm", "Sumatif", "Ujian sumatif"], ["tg", "Tugas", "Tugas"], ["ds", "Diskusi", "Diskusi kelompok"], ["fr", "Forum", "Forum diskusi"], ["ab", "Hadir", "Kehadiran (%)"], ["kt", "Aktif", "Keaktifan (%)"], ["gr", "SAS", "Nilai SAS (Sumatif Akhir Semester), diisi guru"]];
+function nrBobotAwal() { return { ev: 1, sm: 1, tg: 1, ds: 1, fr: 1, ab: 1, kt: 1, gr: 1, s2: 1 }; }
 function nrW() { return NR.w || nrBobotAwal(); }
 function nrKey(r) { return nxKey(r.kelas, r.nama); }
 function nrM(r) { return NR.man[nrKey(r)] || {}; }
 function nrVal(r, k) { if (k === "gr") { const g = nrM(r).g; return typeof g === "number" ? g : null; } if (k === "sm") { const s = (r.evBerkas || []).filter((x) => typeof x === "number"); return s.length ? Math.round(s.reduce((a, b) => a + b, 0) / s.length) : null; } const v = k === "ev" && r.ev0 !== undefined ? r.ev0 : r[k]; return typeof v === "number" && isFinite(v) ? v : null; }
 function nrHitung(r) {
-  const w = nrW(); let t = 0, b = 0, n = 0; NR_KOMP.forEach((c) => { const x = nrVal(r, c[0]), bw = +w[c[0]] || 0; if (bw > 0) { if (x != null) { t += x * bw; b += bw; n++; } else if (NR.kosong !== false) b += bw; } });   /* komponen yang belum terisi tetap ikut membagi (dihitung 0) */
+  const w = nrW(); let t = 0, b = 0, n = 0; NR_KOMP.forEach((c) => { const x = nrVal(r, c[0]), bw = +w[c[0]] || 0; if (bw > 0) { if (x != null) { t += x * bw; b += bw; n++; } else if (NR.kosong !== false && window.nrAda(r.kelas, c[0])) b += bw; } });   /* komponen yang belum terisi tetap ikut membagi (dihitung 0) */
   const hit = b && n ? Math.round(t / b) : null, o = nrM(r).o, ov = typeof o === "number" ? o : null;
   return { hit: hit, rapor: ov != null ? ov : hit, ov: ov };
 }
@@ -20400,7 +20412,7 @@ function nrDetailHtml(r, rows) {
   o += '<h3 style="margin:12px 0 4px;font-size:14px">Evaluasi, tugas, dan remedial</h3><p style="margin:0 0 4px;font-size:13px"><b>Percobaan evaluasi:</b> ' + (at.length ? at.map((x) => "ke-" + x.ke + " = " + x.nilai).join(", ") : "belum ada") + '</p><p style="margin:0 0 4px;font-size:13px"><b>Sumatif:</b> ' + ((r.evBerkas || []).length ? r.evBerkas.join(", ") : "belum ada") + '</p><p style="margin:0 0 4px;font-size:13px"><b>Tugas:</b> ' + ((r.tgN || []).length ? esc(r.tgN.join("; ")) : "belum ada nilai") + '</p><p style="margin:0 0 4px;font-size:13px"><b>Remedial:</b> ' + ((r.rem || []).length ? r.rem.join(", ") : "-") + ' &nbsp; <b>Pengayaan:</b> ' + ((r.pen || []).length ? r.pen.join(", ") : "-") + '</p>';
   o += '<h3 style="margin:12px 0 4px;font-size:14px">Kehadiran per bulan</h3>' + (bln.length ? '<div class="tablewrap"><table class="rekap"><thead><tr><th>Bulan</th><th class="num">Hadir</th><th class="num">Izin</th><th class="num">Sakit</th><th class="num">Alpa</th><th class="num">%</th></tr></thead><tbody>' + bln.map((b) => { const tot = b.h + b.a; return '<tr><td>' + esc(b.n) + '</td><td class="num">' + b.h + '</td><td class="num">' + b.i + '</td><td class="num">' + b.s + '</td><td class="num">' + b.a + '</td><td class="num">' + (tot ? Math.round(b.h / tot * 100) : "-") + '</td></tr>'; }).join("") + '</tbody></table></div>' : '<p class="hint" style="margin:0">Belum ada catatan absensi harian untuk siswa ini.</p>');
   o += '<p style="margin:12px 0 4px">' + esc(a.narasi) + '</p><p class="hint" style="margin:0 0 10px"><b>Tindak lanjut:</b> ' + esc(a.saran) + '</p>';
-  o += '<div class="row" style="gap:10px;flex-wrap:wrap"><div class="field" style="flex:1;min-width:130px"><label class="l" for="nrG">Nilai tambahan guru (0-100)</label><input id="nrG" type="number" min="0" max="100" inputmode="numeric" value="' + (typeof m.g === "number" ? m.g : "") + '" data-nrf="g"></div><div class="field" style="flex:1;min-width:130px"><label class="l" for="nrO">Ubah nilai rapor (opsional)</label><input id="nrO" type="number" min="0" max="100" inputmode="numeric" placeholder="otomatis ' + anNilai(h.hit) + '" value="' + (typeof m.o === "number" ? m.o : "") + '" data-nrf="o"></div><div class="field" style="flex:2;min-width:200px"><label class="l" for="nrA">Alasan perubahan nilai</label><input id="nrA" type="text" maxlength="160" value="' + esc(m.a || "") + '" data-nrf="a"></div></div>';
+  o += '<div class="row" style="gap:10px;flex-wrap:wrap"><div class="field" style="flex:1;min-width:130px"><label class="l" for="nrG">Nilai SAS (0-100)</label><input id="nrG" type="number" min="0" max="100" inputmode="numeric" value="' + (typeof m.g === "number" ? m.g : "") + '" data-nrf="g"></div><div class="field" style="flex:1;min-width:130px"><label class="l" for="nrO">Ubah nilai rapor (opsional)</label><input id="nrO" type="number" min="0" max="100" inputmode="numeric" placeholder="otomatis ' + anNilai(h.hit) + '" value="' + (typeof m.o === "number" ? m.o : "") + '" data-nrf="o"></div><div class="field" style="flex:2;min-width:200px"><label class="l" for="nrA">Alasan perubahan nilai</label><input id="nrA" type="text" maxlength="160" value="' + esc(m.a || "") + '" data-nrf="a"></div></div>';
   o += '<div class="field"><label class="l" for="nrC">Catatan ketercapaian siswa (maks. 500 huruf; ikut tercetak di PDF)</label><textarea id="nrC" rows="3" maxlength="500" data-nrf="c">' + esc(m.c || "") + '</textarea></div>';
   o += '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-nr="simpansiswa">Simpan</button><button type="button" class="btn ghost" data-nr="catoto">Isi otomatis dari analisis</button><button type="button" class="btn small" data-nr="pdfsiswa">' + ico("down", 16) + ' PDF siswa ini</button></div></div>';
   return o;
@@ -20413,12 +20425,12 @@ function viewNilaiRapor() {
   const rows = nrBaris(NR.kelas), w = nrW(), ada = rows.filter((r) => r._rapor != null), rata = ada.length ? Math.round(ada.reduce((t, r) => t + r._rapor, 0) / ada.length) : "-", tuntas = ada.filter((r) => r._rapor >= KKM).length;
   h += '<div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px"><label class="l" for="nrKls" style="margin:0">Kelas</label><select id="nrKls" data-nr="kelas">' + kls.map((k) => '<option' + (k === NR.kelas ? " selected" : "") + '>' + esc(k) + '</option>').join("") + '</select><b>' + rows.length + ' siswa</b><span class="hint" style="margin:0">Rata-rata rapor ' + rata + ' · tuntas ' + tuntas + ' dari ' + ada.length + '</span><span style="margin-left:auto"></span><button type="button" class="btn small" data-nr="pdf">' + ico("down", 16) + ' PDF kelas</button><button type="button" class="btn ghost small" data-nr="xlsx">Excel</button><button type="button" class="btn ghost small" data-nr="muat">Muat ulang</button></div>';
   h += '<p class="hint" id="nrMsg" role="status" style="margin:0 0 8px">' + esc(NR.err || NR.msg) + '</p>';
-  h += '<details class="panel" style="margin:0 0 10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:600">Bobot komponen nilai rapor (bobot 0 = tidak dihitung)</summary><div style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0">' + NR_KOMP.map((c) => '<label style="font-size:12px;display:flex;flex-direction:column;gap:2px">' + esc(c[1]) + '<input type="number" min="0" max="10" step="0.5" value="' + (+w[c[0]] || 0) + '" data-nrw="' + c[0] + '" style="width:72px"></label>').join("") + '</div><label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:0 0 8px"><input type="checkbox" data-nrk="1"' + (NR.kosong !== false ? " checked" : "") + '> <span>Komponen yang belum terisi tetap ikut dibagi (dihitung 0). Matikan agar komponen kosong dilewati.</span></label><div class="row" style="gap:8px"><button type="button" class="btn small" data-nr="simpanw">Simpan bobot</button><button type="button" class="btn ghost small" data-nr="resetw">Setara semua</button></div><p class="hint" style="margin:6px 0 0">Nilai hitung = rata-rata berbobot dari komponen yang sudah ada nilainya. Komponen kosong tidak menurunkan nilai.</p></details>';
+  h += '<details class="panel" style="margin:0 0 10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:600">Bobot komponen nilai rapor (bobot 0 = tidak dihitung)</summary><div style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0">' + NR_KOMP.map((c) => '<label style="font-size:12px;display:flex;flex-direction:column;gap:2px">' + esc(c[1]) + '<input type="number" min="0" max="10" step="0.5" value="' + (+w[c[0]] || 0) + '" data-nrw="' + c[0] + '" style="width:72px"></label>').join("") + '</div><label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:0 0 8px"><input type="checkbox" data-nrk="1"' + (NR.kosong !== false ? " checked" : "") + '> <span>Komponen yang belum terisi tetap ikut dibagi (dihitung 0). Pembagi mengikuti kegiatan yang diperintahkan guru di kelas itu: Evaluasi, Sumatif, Tugas, Diskusi, Forum, dan SAS hanya ikut membagi bila ada perintah atau nilainya sudah ada. Kehadiran dan Keaktifan selalu ikut membagi (bobot 1).</span></label><div class="row" style="gap:8px"><button type="button" class="btn small" data-nr="simpanw">Simpan bobot</button><button type="button" class="btn ghost small" data-nr="resetw">Setara semua</button></div><p class="hint" style="margin:6px 0 0">Nilai hitung = rata-rata berbobot dari komponen yang sudah ada nilainya. Komponen kosong tidak menurunkan nilai.</p></details>';
   const sel = NR.sel && rows.find((r) => r.nama === NR.sel); if (sel) h += nrDetailHtml(sel, rows);
   if (!rows.length) return h + '<div class="panel"><p class="hint" style="margin:0">Belum ada data siswa kelas ' + esc(NR.kelas) + '.</p></div>';
   const cell = (v) => '<td class="num"' + (v != null && v < KKM ? ' style="color:#b91c1c"' : "") + '>' + anNilai(v) + '</td>';
   h += '<div class="tablewrap"><table class="rekap"><thead><tr><th>No</th><th>Nama</th>' + NR_KOMP.map((c) => '<th class="num">' + esc(c[1]) + '</th>').join("") + '<th class="num">Hitung</th><th class="num">Rapor</th><th>Predikat</th><th></th><th class="nr-dh">Deskripsi ketercapaian</th><th class="nr-dh">Perlu ditingkatkan</th></tr></thead><tbody>' +
-    rows.map((r, i) => '<tr' + (NR.sel === r.nama ? ' style="background:#eff6ff"' : "") + '><td>' + (i + 1) + '</td><td>' + esc(r.nama) + '</td>' + NR_KOMP.map((c) => cell(nrVal(r, c[0]))).join("") + '<td class="num">' + anNilai(r._hit) + '</td><td class="num"><b' + (r._ov != null ? ' title="Diubah guru"' : "") + '>' + anNilai(r._rapor) + (r._ov != null ? "*" : "") + '</b></td><td>' + esc(anPred(r._rapor)) + '</td><td><button type="button" class="btn ghost small" data-nr="buka" data-key="' + esc(r.nama) + '">Perkembangan</button></td><td class="nr-d">' + esc(nrDesk(r)) + '</td><td class="nr-d">' + esc(nrPerlu(r)) + '</td></tr>').join("") + '</tbody></table></div><p class="hint" style="margin:6px 0 0">* nilai rapor diubah guru. Merah = di bawah KKM ' + KKM + '.</p>';
+    rows.map((r, i) => '<tr' + (NR.sel === r.nama ? ' style="background:#eff6ff"' : "") + '><td>' + (i + 1) + '</td><td>' + esc(r.nama) + '</td>' + NR_KOMP.map((c) => c[0] === "gr" ? '<td class="num"><input type="number" min="0" max="100" inputmode="numeric" data-nrs="' + esc(r.nama) + '" value="' + (nrVal(r, "gr") == null ? "" : nrVal(r, "gr")) + '" aria-label="SAS ' + esc(r.nama) + '" style="width:62px;text-align:right"></td>' : cell(nrVal(r, c[0]))).join("") + '<td class="num">' + anNilai(r._hit) + '</td><td class="num"><b' + (r._ov != null ? ' title="Diubah guru"' : "") + '>' + anNilai(r._rapor) + (r._ov != null ? "*" : "") + '</b></td><td>' + esc(anPred(r._rapor)) + '</td><td><button type="button" class="btn ghost small" data-nr="buka" data-key="' + esc(r.nama) + '">Perkembangan</button></td><td class="nr-d">' + esc(nrDesk(r)) + '</td><td class="nr-d">' + esc(nrPerlu(r)) + '</td></tr>').join("") + '</tbody></table></div><p class="hint" style="margin:6px 0 0">* nilai rapor diubah guru. Merah = di bawah KKM ' + KKM + '.</p>';
   return h;
 }
 function nrBlokKelas(rows, kelas) {
@@ -20426,7 +20438,7 @@ function nrBlokKelas(rows, kelas) {
   return [{ k: "meta", t: ["Kelas: " + kelas, "KKM: " + KKM, "Dicetak: " + m.tgl] },
     { k: "sum", items: [["Siswa", rows.length], ["Rata-rata rapor", rata], ["Tuntas", ada.filter((r) => r._rapor >= KKM).length], ["Belum tuntas", ada.filter((r) => r._rapor < KKM).length]] },
     { k: "h", t: "Rekap Nilai Rapor Kelas " + kelas }, { k: "tab", head: ["No", "Nama"].concat(NR_KOMP.map((c) => c[1].slice(0, 4))).concat(["Rapor", "Predikat"]), w: [0.5, 3.2].concat(NR_KOMP.map(() => 0.8)).concat([0.9, 1.6]), al: ["c", "l"].concat(NR_KOMP.map(() => "c")).concat(["c", "l"]), fs: 8, rows: rows.map((r, i) => [String(i + 1), r.nama].concat(NR_KOMP.map((c) => anNilai(nrVal(r, c[0])))).concat([anNilai(r._rapor) + (r._ov != null ? "*" : ""), anPred(r._rapor)])) },
-    { k: "p", t: "Bobot: " + NR_KOMP.filter((c) => +w[c[0]] > 0).map((c) => c[1] + " " + w[c[0]]).join(", ") + ". Eval = evaluasi, Sumt = ujian sumatif, Modu = modul, Tuga = tugas, Disk = diskusi, Foru = forum, Hadi = kehadiran, Akti = keaktifan, Tamb = nilai tambahan guru. * = nilai diubah guru." }];
+    { k: "p", t: "Bobot: " + NR_KOMP.filter((c) => +w[c[0]] > 0).map((c) => c[1] + " " + w[c[0]]).join(", ") + ". Eval = evaluasi, Sumt = ujian sumatif, Tuga = tugas, Disk = diskusi, Foru = forum, Hadi = kehadiran, Akti = keaktifan, Tamb = nilai tambahan guru. * = nilai diubah guru." }];
 }
 function nrBlokSiswa(r, rows) {
   const h = nrHitung(r), a = anAnalisis(Object.assign({}, r, { akhir: h.rapor })), m = nrM(r), bln = nrBulan(r), mt = lpMeta(), b = [];
@@ -23258,6 +23270,7 @@ var KPV = { st: "muat", d: null, t: 0 };
   function batasCache() { return new Date(Date.parse(hariIni() + "T00:00:00Z") - 3 * 86400000).toISOString().slice(0, 10); }   // hari yang lebih baru dari ini selalu diambil ulang
   function kunci() { return "nx|" + (typeof GURU_NAMA !== "undefined" ? GURU_NAMA : "g"); }
   window.__nxClr = function () { idbDel(kunci()); idbDel(kunci() + "|abs"); };
+  window.idbGetX = function () { return idbGet(kunci()); }; window.idbSetX = function (v) { return idbSet(kunci(), v); };
   var _out = window.logout || null;
 
   var _nx = nxMuat;
@@ -23267,7 +23280,7 @@ var KPV = { st: "muat", d: null, t: 0 };
     if (!NX.ok) {   /* tampilkan data tersimpan lebih dulu */
       try {
         var c = await idbGet(kunci());
-        if (c && c.by && c.abs && Date.now() - (c.at || 0) < MAXUMUR_NILAI && S.teacher && !NX.ok && !NX.busy) { NX.by = c.by; NX.abs = c.abs; NX.jml = c.jml || NX.jml; NX.ok = true; NX.stale = c.at; segar = true; try { render(); } catch (e) { /* abaikan */ } }
+        if (c && c.by && c.abs && Date.now() - (c.at || 0) < MAXUMUR_NILAI && S.teacher && !NX.ok && !NX.busy) { NX.by = c.by; NX.abs = c.abs; NX.jml = c.jml || NX.jml; NX.dsAss = c.ds || NX.dsAss || {}; NX.ok = true; NX.stale = c.at; segar = true; try { render(); } catch (e) { /* abaikan */ } }
       } catch (e) { /* tanpa cache */ }
       if (!segar && NX.busy) return;
     }
@@ -23278,7 +23291,7 @@ var KPV = { st: "muat", d: null, t: 0 };
     if (NX.ok && !NX.busy && NX.err !== "gagal" && S.teacher) {
       NX.stale = 0;
       try {
-        await idbSet(kunci(), { at: Date.now(), by: NX.by, abs: NX.abs, jml: NX.jml });
+        await idbSet(kunci(), { at: Date.now(), by: NX.by, abs: NX.abs, jml: NX.jml, ds: NX.dsAss || {} });
         var old = (await idbGet(kunci() + "|abs")) || { d: {} }, bt2 = batasCache(), d = old.d || {};
         Object.keys(NX.absC || {}).forEach(function (t) { if (t <= bt2 && !d[t]) d[t] = { at: Date.now(), L: (NX.absC[t] || []).map(function (x) { return { nama: x.nama, kelas: x.kelas, st: x.st }; }) }; });
         Object.keys(d).forEach(function (t) { if (Date.now() - (d[t].at || 0) > 20 * 86400000) delete d[t]; });
@@ -23292,6 +23305,59 @@ var KPV = { st: "muat", d: null, t: 0 };
   /* progres muat */
   window.nxProg = function () { return NX.busy && NX.tot ? " (" + Math.min(NX.dn || 0, NX.tot) + " dari " + NX.tot + " permintaan)" : ""; };
   window.nxProgPaint = function () { var t = "Memuat data nilai siswa…" + window.nxProg(); document.querySelectorAll("[data-nxp]").forEach(function (e) { e.textContent = t; }); };
+})();
+
+
+/* ===== v2.47.0: Modul = penyaji materi tanpa nilai; "Tambahan" -> SAS (bisa diedit langsung di tabel); pembagi rapor mengikuti kegiatan yang benar-benar berjalan di kelas ===== */
+(function () {
+  window.nrPresReset = function () { NR.pres = {}; };
+  function modulKelas(kl) { try { return (MD.ok && MD.data && MD.data.modul ? MD.data.modul : []).filter(function (m) { return m.tampil !== false && (!(m.kelas || []).length || m.kelas.indexOf(kl) >= 0); }); } catch (e) { return []; } }
+  /* ada perintah guru untuk komponen k pada kelas kl? */
+  function perintah(kl, k) {
+    try {
+      if (k === "tg") {
+        var ids = {}; modulKelas(kl).forEach(function (m) { ids[m.id] = 1; });
+        return ((typeof TG !== "undefined" && TG.items) || []).some(function (x) { if (!x || x.tampil === false) return false; if (x.kelas) return x.kelas === kl; if (x.mid) return !!ids[x.mid]; return true; });
+      }
+      if (k === "ev") return modulKelas(kl).some(function (m) { return (m.bahan || []).some(function (b) { return b && b.kuis && b.kuis.on; }); });
+      if (k === "fr") return modulKelas(kl).some(function (m) { return (m.bahan || []).some(function (b) { return b && b.forum && b.forum.on; }); });
+      if (k === "ds") return !!(NX.dsAss && NX.dsAss[kl]);
+    } catch (e) { /* anggap tidak ada */ }
+    return false;
+  }
+  window.nrAda = function (kl, k) {
+    if (k === "ab" || k === "kt") return true;
+    NR.pres = NR.pres || {};
+    if (!NR.pres[kl]) { var rs = []; try { rs = anBaris(kl); } catch (e) { rs = []; } var o = {}; ["ev", "sm", "tg", "ds", "fr", "gr"].forEach(function (c) { o[c] = rs.some(function (x) { return nrVal(x, c) != null; }) || (c !== "gr" && c !== "sm" && perintah(kl, c)); }); NR.pres[kl] = o; }
+    return !!NR.pres[kl][k];
+  };
+  /* baca ada-tidaknya tugas Diskusi Kelompok per kelas (perintah guru) */
+  var _nm0 = nxMuat; nxMuat = async function () {
+    var r = await _nm0.apply(this, arguments);
+    try {
+      if (S.teacher && S.db && !NX.busy) {
+        var out = {}, ks = KELAS.slice();
+        await Promise.all(ks.map(async function (k) { try { var q = await withTimeout(S.db.collection("forum_kl_" + slug(k)).get(), 15000); out[k] = (q.docs || []).length > 0; } catch (e) { out[k] = !!(NX.dsAss && NX.dsAss[k]); } }));
+        NX.dsAss = out; window.nrPresReset();
+        try { var c0 = await idbGetX(); if (c0) { c0.ds = out; await idbSetX(c0); } } catch (e) { /* abaikan */ }
+      }
+    } catch (e) { /* abaikan */ }
+    return r;
+  };
+  var _nb = nrBaris; nrBaris = function (kl) { NR.pres = NR.pres || {}; delete NR.pres[kl]; return _nb.apply(this, arguments); };
+  var _nm = nxMuat; nxMuat = async function () { var r = await _nm.apply(this, arguments); window.nrPresReset(); return r; };
+  var _ns = nrSimpan; nrSimpan = async function () { var r = await _ns.apply(this, arguments); window.nrPresReset(); return r; };
+  /* bobot SAS: dihitung (1) sekali bagi data lama yang masih 0 */
+  var _nd = nrMuatDoc; nrMuatDoc = async function () { var r = await _nd.apply(this, arguments); if (NR.w && !NR.w.s2) { NR.w.s2 = 1; if (!(+NR.w.gr > 0)) NR.w.gr = 1; } return r; };
+  /* SAS diedit langsung di tabel */
+  document.addEventListener("change", async function (e) {
+    var t = e.target; if (!t || !t.dataset || t.dataset.nrs == null || !S.teacher) return;
+    var rows = nrBaris(NR.kelas), r = rows.find(function (x) { return x.nama === t.dataset.nrs; }); if (!r) return;
+    var v = t.value === "" ? null : Math.max(0, Math.min(100, Math.round(parseFloat(t.value))));
+    var m = Object.assign({}, nrM(r)); if (v == null || isNaN(v)) delete m.g; else m.g = v; NR.man[nrKey(r)] = m;
+    try { await nrSimpan(); NR.msg = "SAS " + r.nama + " disimpan."; } catch (er) { NR.err = "SAS belum tersimpan: " + ((er && er.message) || er); }
+    render();
+  });
 })();
 
 
