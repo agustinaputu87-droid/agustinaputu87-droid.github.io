@@ -4871,7 +4871,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.60.0";
+var APP_V = "2.61.0";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -14139,15 +14139,18 @@ window.DKX_IMG = {"sbflower": IMGU("img/572030562e.webp"), "sbornL": IMGU("img/f
   /* ---------------------------------------------------------------- data guru ---------------------------------------------------------------- */
   var JM = { items: [], ok: false, busy: false, err: "", open: false, msg: "", fk: "", f: null };
   function formBaru() { var m = jamSkrg(); return { id: "", tgl: hariIni(), kelas: [], mulai: m, selesai: tambahMenit(m, 90), jamke: "", mode: "luring", materi: "", kegiatan: "", catatan: "", lanjut: "", link: "", selfie: null, foto: [], manual: false, up: "" }; }
+  function jmUrut() { JM.items.sort(function (a, b) { return (b.tgl + (b.mulai || "")).localeCompare(a.tgl + (a.mulai || "")) || String(a.kelas).localeCompare(String(b.kelas)); }); }
   async function jmMuat(paksa) {
     if (JM.busy || (JM.ok && !paksa)) return; JM.busy = true; JM.err = "";
+    var ck = "jm|" + (typeof GURU_NAMA !== "undefined" ? GURU_NAMA : "g");
+    if (!JM.ok && window.idbGetK) { try { var c = await window.idbGetK(ck); if (c && c.items && c.items.length) { JM.items = c.items; JM.ok = true; jmPaint(); } } catch (e0) { /* tanpa cache */ } }
     try {
       var d = dbAktif(); if (!d) throw new Error("server");
-      var r = await withTimeout(d.collection("jurnal").get(), 30000);
+      var r = await withTimeout(d.collection("jurnal").get(), 45000);
       JM.items = r.docs.map(function (x) { return x.data(); }).filter(function (x) { return x && x.id && x.tgl; });
-      JM.items.sort(function (a, b) { return (b.tgl + (b.mulai || "")).localeCompare(a.tgl + (a.mulai || "")) || String(a.kelas).localeCompare(String(b.kelas)); });
-      JM.ok = true;
-    } catch (e) { JM.err = "Jurnal belum bisa dimuat. Periksa internet lalu coba lagi."; }
+      jmUrut(); JM.ok = true;
+      if (window.idbSetK) { try { await window.idbSetK(ck, { t: Date.now(), items: JM.items }); } catch (e1) { /* abaikan */ } }
+    } catch (e) { if (!JM.ok) JM.err = "Jurnal belum bisa dimuat. Periksa internet lalu coba lagi."; }
     JM.busy = false; jmPaint();
   }
   async function jmPublikasi() {   /* salinan ringkas yang dibaca siswa untuk mengetahui mode hari ini */
@@ -14241,7 +14244,7 @@ window.DKX_IMG = {"sbflower": IMGU("img/572030562e.webp"), "sbornL": IMGU("img/f
       var it = g[t].slice().sort(function (a, b) { return String(a.mulai || "").localeCompare(String(b.mulai || "")); }), pj = tglPjg(t).split(" ");
       return '<section class="pw-row"><div class="pw-day"><div class="pw-dn"><b>' + esc(hariNama(t)) + "</b><span>" + esc(pj[0]) + " " + esc((pj[1] || "").slice(0, 3)) + '</span></div><div class="pw-dm"><span class="pw-bd">' + it.length + ' jurnal</span></div></div><div class="pw-its">' + it.map(function (x) {
         var s = status(x), tot = s[0] === "Berlangsung" && x.tgl === hariIni(), a = mn(x.mulai), c = mn(x.selesai), du = a != null && c != null && c > a ? (c - a) + "m" : "", md = x.mode === "daring" ? "Daring" : AGD[x.mode] ? AGD[x.mode] : "Luring", id = esc(x.id);
-        return '<article class="pw-it pw-w" title="' + esc(x.materi || "") + '"><div class="pw-tt">Kelas ' + esc(x.kelas) + (x.materi ? " · " + esc(x.materi) : "") + '</div><div class="pw-mt"><span class="pw-jm">' + esc(x.mulai || "–") + "</span>" + (du ? "<b>" + du + "</b>" : "") + (x.jamke ? "<span>JP " + esc(x.jamke) + "</span>" : "") + '<span class="pw-bk">' + esc(md) + '</span><span class="pw-st" style="background:' + s[1] + ";color:" + s[2] + '">' + esc(s[0]) + '</span></div><div class="pw-ac"><button type="button" data-jm="ubah" data-id="' + id + '" title="Ubah" aria-label="Ubah">✎</button>' + (adaAgd(x.mode) ? "" : '<button type="button" data-jm="mode" data-id="' + id + '" title="Jadikan ' + (x.mode === "daring" ? "Luring" : "Daring") + '" aria-label="Ganti mode">⇄</button>') + (tot ? '<button type="button" data-jm="akhiri" data-id="' + id + '" title="Akhiri sekarang" aria-label="Akhiri">■</button>' : "") + '<button type="button" class="pw-del" data-jm="hapus" data-id="' + id + '" title="Hapus" aria-label="Hapus">✕</button></div></article>';
+        return '<article class="pw-it pw-w" title="' + esc(x.materi || "") + '"><div class="pw-tt">Kelas ' + esc(x.kelas) + (x.materi ? " · " + esc(x.materi) : "") + '</div><div class="pw-mt"><span class="pw-jm">' + esc(x.mulai || "–") + "</span>" + (du ? "<b>" + du + "</b>" : "") + (x.jamke ? "<span>JP " + esc(x.jamke) + "</span>" : "") + '<span class="pw-bk">' + esc(md) + '</span><span class="pw-st" style="background:' + s[1] + ";color:" + s[2] + '">' + esc(s[0]) + '</span></div><div class="pw-ac"><button type="button" data-jmx="satu" data-kind="pdf" data-tgl="' + esc(x.tgl) + '" data-kelas="' + esc(x.kelas) + '" data-jid="' + id + '" title="Unduh laporan (PDF)" aria-label="Unduh laporan">⤓</button><button type="button" data-jm="ubah" data-id="' + id + '" title="Ubah" aria-label="Ubah">✎</button>' + (adaAgd(x.mode) ? "" : '<button type="button" data-jm="mode" data-id="' + id + '" title="Jadikan ' + (x.mode === "daring" ? "Luring" : "Daring") + '" aria-label="Ganti mode">⇄</button>') + (tot ? '<button type="button" data-jm="akhiri" data-id="' + id + '" title="Akhiri sekarang" aria-label="Akhiri">■</button>' : "") + '<button type="button" class="pw-del" data-jm="hapus" data-id="' + id + '" title="Hapus" aria-label="Hapus">✕</button></div></article>';
       }).join("") + "</div></section>";
     }).join("") + "</div>";
   }
@@ -17819,6 +17822,19 @@ var RP = { tasks: [], tOk: false, tBusy: false, tab: "rem", k: "", ed: null, sub
         }).join("") + "</div></section>";
     }).join("") + "</div>";
   }
+  function kgStrip(m, L) {
+    var c = M[m], g = {}, ord = [];
+    L.forEach(function (x) { if (!g[x.tgl]) { g[x.tgl] = []; ord.push(x.tgl); } g[x.tgl].push(x); });
+    return '<div class="pw-list">' + ord.map(function (t) {
+      var it = g[t].slice().sort(function (a, b) { return String(a.mulai || a.jam || "").localeCompare(String(b.mulai || b.jam || "")); }), pj = tglPjg(t).split(" "), nf = 0;
+      it.forEach(function (x) { nf += (x.foto || []).filter(function (y) { return y && amanUrl(y.url); }).length; });
+      return '<section class="pw-row"><div class="pw-day"><div class="pw-dn"><b>' + esc(hariNama(t)) + "</b><span>" + esc(pj[0]) + " " + esc((pj[1] || "").slice(0, 3)) + '</span></div><div class="pw-dm"><span class="pw-bd">' + it.length + " kegiatan</span>" + (nf ? '<span class="pw-bd">' + nf + " foto</span>" : "") + '</div><button type="button" class="pw-add" data-kga="baru" data-m="' + m + '" data-tgl="' + esc(t) + '" title="Tambah kegiatan di tanggal ini" aria-label="Tambah kegiatan di tanggal ini">+</button></div><div class="pw-its">' +
+        it.map(function (x) {
+          var nfo = (x.foto || []).filter(function (y) { return y && amanUrl(y.url); }).length;
+          return '<article class="pw-it"><div class="pw-tt" title="' + esc(c.judulK(x)) + '">' + esc(c.judulK(x)) + '</div><div class="pw-mt"><span>' + esc(c.waktuK(x)) + "</span>" + (nfo ? '<span class="pw-bk">Bukti ' + nfo + "</span>" : "") + '</div><div class="pw-ac"><button type="button" data-kga="ubah" data-m="' + m + '" data-id="' + esc(x.id) + '" title="Ubah" aria-label="Ubah">✎</button><button type="button" data-kga="hapus" data-m="' + m + '" data-id="' + esc(x.id) + '" title="Hapus" aria-label="Hapus" class="pw-del">✕</button></div></article>';
+        }).join("") + "</div></section>";
+    }).join("") + "</div>";
+  }
   function kartuHtml(m, it) {
     var c = M[m], ls = c.baris(it).filter(function (r) { return r[1] !== "" && r[1] != null && String(r[1]).trim() !== ""; }), fo = (it.foto || []).filter(function (x) { return x && amanUrl(x.url); });
     return '<div class="jm-k"><div class="jm-kh"><b>' + esc(c.judulK(it)) + "</b><small>" + esc(hariNama(it.tgl)) + ", " + esc(tglId(it.tgl)) + " · " + esc(c.waktuK(it)) + '</small></div><div class="jm-km">' + ls.map(function (r) { return "<p><i>" + esc(r[0]) + ":</i> " + esc(r[1]) + "</p>"; }).join("") + "</div>" +
@@ -17829,7 +17845,7 @@ var RP = { tasks: [], tOk: false, tBusy: false, tab: "rem", k: "", ed: null, sub
     var s = ST[m], c = M[m]; rangeDef(s); if (m === "walikelas") s.kelas = WALI_KLS; else if (!s.kelas) { try { s.kelas = localStorage.getItem("kgKelas") || ""; } catch (e) { s.kelas = ""; } if (KELAS.indexOf(s.kelas) < 0) s.kelas = KELAS[0] || ""; } if (m === "guruwali" && !GW.ok && !GW.busy) setTimeout(muatBinaan, 0); if (!s.ok && !s.busy) setTimeout(function () { muat(m); }, 0);
     var kep = '<div class="jm-wrap"><div class="jm-top"><div><h1 style="margin:0">' + esc(c.judul) + "</h1><small>" + esc(c.sub) + '</small></div><div class="row"><button type="button" class="btn ghost small" data-kga="muat" data-m="' + m + '">' + ico("clock", 16) + ' Muat ulang</button><button type="button" class="btn small" data-kga="baru" data-m="' + m + '">+ ' + esc(c.tombol) + "</button></div></div>";
     var isi = (m === "walikelas" ? wkPanel(s.kelas) : "") + (c.panel && (m !== "walikelas" || WA.tab === "data") ? panelRekap(m) : "") +  (c.extra ? dokPanel() : "") + (s.f ? formHtml(m) : "");
-    var base = c.kelasFilter ? s.items.filter(function (x) { return x.kelas === s.kelas; }) : s.items, L = base.slice(0, 60), daftar = s.busy && !s.ok ? '<p class="hint">Memuat…</p>' : s.err ? '<p class="hint">' + esc(s.err) + "</p>" : L.length ? '' + (m === "piket" ? piketGrup(L) : '<div class="jm-list">' + L.map(function (x) { return kartuHtml(m, x); }).join("") + "</div>") + (base.length > 60 ? '<p class="hint">Menampilkan 60 catatan terbaru. Laporan PDF memuat semua catatan pada rentang tanggal.</p>' : "") : '<div class="jm-kosong">Belum ada catatan. Tekan "+ ' + esc(c.tombol) + '" untuk mulai.</div>';
+    var base = c.kelasFilter ? s.items.filter(function (x) { return x.kelas === s.kelas; }) : s.items, L = base.slice(0, 60), daftar = s.busy && !s.ok ? '<p class="hint">Memuat…</p>' : s.err ? '<p class="hint">' + esc(s.err) + "</p>" : L.length ? '' + (m === "piket" ? piketGrup(L) : kgStrip(m, L)) + (base.length > 60 ? '<p class="hint">Menampilkan 60 catatan terbaru. Laporan PDF memuat semua catatan pada rentang tanggal.</p>' : "") : '<div class="jm-kosong">Belum ada catatan. Tekan "+ ' + esc(c.tombol) + '" untuk mulai.</div>';
     var pdf = '<div class="jm-up" id="kgPdf-' + m + '" style="margin-top:6px"><div><b>Unduh Laporan ' + esc(c.judul) + ' (PDF)</b><small>Memuat tabel catatan dan foto kegiatan dari Google Drive, dengan kotak tanda tangan guru (bisa ditandatangani langsung di layar).</small></div>' +
       '<div class="row" style="align-items:flex-end"><div class="field"><label class="l">Dari</label><input type="date" data-kgr="dari" data-m="' + m + '" value="' + esc(s.dari) + '"></div><div class="field"><label class="l">Sampai</label><input type="date" data-kgr="sampai" data-m="' + m + '" value="' + esc(s.sampai) + '"></div><button type="button" class="btn" data-kga="pdf" data-m="' + m + '">' + ico("down", 18) + ' Unduh PDF</button></div><small id="kgPdfMsg-' + m + '" style="flex-basis:100%">' + esc(s.pdfMsg) + "</small></div></div>";
     return kep + isi + daftar + pdf;
@@ -21130,51 +21146,6 @@ pgKirim = async function () {
   document.addEventListener("visibilitychange", function () { if (document.hidden) { if (PG.dirty && !PG.busy) pgKirim(); } else setTimeout(jaga, 800); });
   window.addEventListener("pagehide", function () { if (PG.dirty && !PG.busy) pgKirim(); });
 })();
-/* ---------- v2.23.0: unduh laporan per jurnal + laporan bulanan di Jurnal Mengajar ---------- */
-(function () {
-  const st = document.createElement("style");
-  st.textContent = ".jm-dl{margin-left:auto!important;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.jm-kh{flex-wrap:wrap}.jm-bln{margin-top:18px}.jm-bln .row{gap:8px;flex-wrap:wrap;align-items:flex-end}";
-  document.head.appendChild(st);
-  function bulanAkhir(ym) { const p = ym.split("-"); return ym + "-" + String(new Date(+p[0], +p[1], 0).getDate()).padStart(2, "0"); }
-  async function jmRunLap(kind, dari, sampai, kelas) {
-    const L = window.ljUji && window.ljUji.LJ; if (!L) { toast("Fitur laporan belum siap."); return; } if (L.busy) { toast("Laporan sedang dibuat, tunggu sebentar."); return; }
-    const lama = [L.dari, L.sampai, L.kelas]; L.dari = dari; L.sampai = sampai; L.kelas = kelas || ""; L.msg = ""; toast("Menyiapkan laporan…");
-    const bt = document.createElement("button"); bt.setAttribute("data-lj", kind); bt.style.display = "none"; document.body.appendChild(bt); bt.click();
-    await new Promise(function (r) { setTimeout(r, 300); }); let n = 0; while (L.busy && n < 480) { await new Promise(function (r) { setTimeout(r, 500); }); n++; }
-    bt.remove(); toast(L.msg || "Selesai."); L.dari = lama[0]; L.sampai = lama[1]; L.kelas = lama[2];
-  }
-  window.jmRunLap = jmRunLap;
-  /* tombol unduh di setiap kartu jurnal (hari ini + riwayat) */
-  let tm = 0;
-  function pasang() {
-    tm = 0;
-    document.querySelectorAll("#jmBody .jm-k").forEach(function (k) {
-      if (k.querySelector(".jm-dl")) return; const kh = k.querySelector(".jm-kh"), au = k.querySelector(".jm-auto[data-id]"), kb = kh && kh.querySelector("b"); if (!kh || !au || !kb) return;
-      const kls = kb.textContent.replace(/^Kelas\s+/, "").trim(), tgl = au.getAttribute("data-tgl") || "";
-      const w = document.createElement("span"); w.className = "jm-dl";
-      w.innerHTML = '<button type="button" class="btn ghost small" data-jmx="satu" data-kind="pdf" data-tgl="' + esc(tgl) + '" data-kelas="' + esc(kls) + '">' + ico("down", 14) + ' Unduh Laporan</button><button type="button" class="btn ghost small" data-jmx="satu" data-kind="xlsx" data-tgl="' + esc(tgl) + '" data-kelas="' + esc(kls) + '" title="Unduh Excel">.xlsx</button>';
-      const bs = kh.querySelectorAll(".jm-b"), b = bs.length ? bs[bs.length - 1] : null; if (b) b.insertAdjacentElement("afterend", w); else kh.appendChild(w);
-    });
-  }
-  new MutationObserver(function () { if (!tm) tm = setTimeout(pasang, 80); }).observe(document.body, { childList: true, subtree: true });
-  /* panel laporan bulanan, paling bawah halaman */
-  const _vjm = window.viewJurnalMengajar;
-  window.viewJurnalMengajar = function () {
-    const h = _vjm.apply(this, arguments), ym = (window.__jmBulan = window.__jmBulan || mdWita().slice(0, 10).slice(0, 7));
-    const p = '<div class="pnl stack jm-bln" id="jmBln"><div class="pnl-h"><span class="sq" style="background:#7c3aed">' + ico("doc", 20) + '</span><div><b>Laporan Bulanan</b><small class="hint" style="display:block">Unduh seluruh jurnal mengajar dalam satu bulan: jurnal, absensi, dan aktivitas LMS siswa.</small></div></div>' +
-      '<div class="row"><div class="field"><label class="l" for="jmBlnB">Bulan</label><input type="month" id="jmBlnB" data-jmx="bulan" value="' + esc(ym) + '"></div><div class="field"><label class="l" for="jmBlnK">Kelas</label><select id="jmBlnK" data-jmx="blnkelas"><option value="">Semua kelas</option>' + KELAS.map(function (k) { return "<option" + (window.__jmBlnK === k ? " selected" : "") + ">" + esc(k) + "</option>"; }).join("") + '</select></div></div>' +
-      '<div class="row"><button type="button" class="btn" data-jmx="bln" data-kind="pdf">' + ico("down", 18) + ' Unduh Laporan Bulanan (PDF)</button><button type="button" class="btn ghost" data-jmx="bln" data-kind="xlsx">' + ico("down", 18) + " Unduh Excel (.xlsx)</button></div></div>";
-    return h + p;
-  };
-  window.viewJurnalMengajar.toString = function () { return "function viewJurnalMengajar(){}"; };
-  document.addEventListener("change", function (e) { const t = e.target; if (!t || !t.dataset) return; if (t.dataset.jmx === "bulan" && t.value) window.__jmBulan = t.value; if (t.dataset.jmx === "blnkelas") window.__jmBlnK = t.value; });
-  document.addEventListener("click", function (e) {
-    const b = e.target.closest && e.target.closest("[data-jmx]"); if (!b || !S.teacher) return; const a = b.dataset.jmx;
-    if (a === "satu") { jmRunLap(b.dataset.kind || "pdf", b.dataset.tgl, b.dataset.tgl, b.dataset.kelas); return; }
-    if (a === "bln") { const ym = window.__jmBulan || mdWita().slice(0, 10).slice(0, 7); if (!/^\d{4}-\d{2}$/.test(ym)) { toast("Pilih bulan terlebih dahulu."); return; } jmRunLap(b.dataset.kind || "pdf", ym + "-01", bulanAkhir(ym), window.__jmBlnK || ""); }
-  });
-})();
-
 /* ---------- v2.23.1: unduh laporan per jurnal + laporan bulanan di Jurnal Mengajar ---------- */
 (function () {
   const st = document.createElement("style");
@@ -23286,6 +23257,7 @@ var KPV = { st: "muat", d: null, t: 0 };
   function kunci() { return "nx|" + (typeof GURU_NAMA !== "undefined" ? GURU_NAMA : "g"); }
   window.__nxClr = function () { idbDel(kunci()); idbDel(kunci() + "|abs"); };
   window.idbGetX = function () { return idbGet(kunci()); }; window.idbSetX = function (v) { return idbSet(kunci(), v); };
+  window.idbGetK = idbGet; window.idbSetK = idbSet;
   var _out = window.logout || null;
 
   var _nx = nxMuat;
@@ -23547,7 +23519,7 @@ var KPV = { st: "muat", d: null, t: 0 };
     ".pw-it{position:relative;flex:1 1 170px;max-width:300px;min-width:150px;padding:6px 52px 6px 10px;border-left:4px solid #3b5bdb;border-radius:9px;background:#eef3ff;display:grid;gap:2px;min-height:46px}" +
     ".pw-tt{font-weight:700;font-size:13px;color:#1e2a6b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
     ".pw-mt{display:flex;gap:6px;align-items:center;font-size:12px;color:#64748b;white-space:nowrap}.pw-jm{font-family:ui-monospace,monospace}.pw-mt b{color:#1e293b}.pw-bk{background:#e0e7ff;color:#4338ca;border-radius:6px;padding:0 6px;font-weight:700;font-size:11px}" +
-    ".pw-w{padding-right:104px!important;flex-basis:230px!important;max-width:340px!important}.pw-w .pw-mt{flex-wrap:wrap;row-gap:2px}.pw-st{border-radius:6px;padding:0 6px;font-weight:700;font-size:11px}.pw-ac{position:absolute;top:4px;right:4px;display:flex;gap:2px}.pw-ac button{border:0;background:transparent;color:#64748b;width:22px;height:22px;border-radius:6px;cursor:pointer;font-size:13px;padding:0;line-height:1}.pw-ac button:hover{background:#fff;color:#1e2a6b}.pw-ac .pw-del:hover{color:#b91c1c}" +
+    ".pw-w{padding-right:126px!important;flex-basis:230px!important;max-width:340px!important}.pw-w .pw-mt{flex-wrap:wrap;row-gap:2px}.pw-st{border-radius:6px;padding:0 6px;font-weight:700;font-size:11px}.pw-ac{position:absolute;top:4px;right:4px;display:flex;gap:2px}.pw-ac button{border:0;background:transparent;color:#64748b;width:22px;height:22px;border-radius:6px;cursor:pointer;font-size:13px;padding:0;line-height:1}.pw-ac button:hover{background:#fff;color:#1e2a6b}.pw-ac .pw-del:hover{color:#b91c1c}" +
     "@media (max-width:640px){.pw-row{grid-template-columns:1fr}.pw-day{border-right:0;border-bottom:1px solid #e3e8f4;flex-direction:row;align-items:center;flex-wrap:wrap;padding:8px 40px 8px 12px}.pw-it{max-width:none}}";
   document.head.appendChild(st);
 })();
