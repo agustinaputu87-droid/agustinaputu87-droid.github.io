@@ -4871,7 +4871,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.50.0";
+var APP_V = "2.52.0";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -6893,7 +6893,7 @@ function lpData() {
   out.sort((a, b) => a.kelas.localeCompare(b.kelas, undefined, { numeric: true }) || (a.absen || 999) - (b.absen || 999) || a.nama.localeCompare(b.nama));
   return out;
 }
-var LP_KOL = ["Kelas", "No Absen", "Nama", "NISN", "Tanggapan Teks", "Tanggapan Video", "Rangkuman", "Tugas", "Kelompok", "Tugas Kelompok", "Percobaan 1", "Percobaan 2", "Nilai Terbaik", "Status", "Pelanggaran"];
+var LP_KOL = ["Kelas", "No Absen", "Nama", "NISN", "Tanggapan Teks", "Tanggapan Video", "Rangkuman", "Tugas", "Kelompok", "Tugas Kelompok", "Percobaan 1", "Percobaan 2", "Nilai Rapor", "Status", "Pelanggaran"];
 function lpArr(r) { return [r.kelas, r.absen, r.nama, r.nisn, r.teks, r.video, r.rk, r.tugas, r.kel, r.kelok, r.p1, r.p2, r.best, r.status, r.pel]; }
 function lpRingkas(rows) {
   const per = {}; rows.forEach((r) => { const s = per[r.kelas] = per[r.kelas] || { n: 0, mulai: 0, tuntas: 0, jml: 0 }; s.n++; if (r.mulai) { s.mulai++; s.jml += +r.best || 0; } if (r.status === "Tuntas") s.tuntas++; });
@@ -6910,7 +6910,7 @@ function lpHtml() {
   const nilai = rows.filter((r) => r.mulai).map((r) => +r.best || 0), rata = nilai.length ? Math.round(nilai.reduce((a, b) => a + b, 0) / nilai.length) : "–";
   const segs = [{ l: "Tuntas", v: tuntas, c: "#16a34a" }, { l: "Belum tuntas", v: belum, c: "#f2a33a" }, { l: "Belum mengerjakan", v: kosong, c: "#cbd5e8" }];
   const kls = L.kelas ? [L.kelas] : KELAS.filter((k) => rows.some((r) => r.kelas === k));
-  const tab = (k) => { const rs = rows.filter((r) => r.kelas === k); return `<h3 class="lph">Kelas ${esc(k)} <small>${rs.length} siswa</small></h3><div class="kktw"><table class="tbl lpt"><thead><tr>${["No", "Nama", "NISN", "Teks", "Video", "Rangk.", "Tugas", "Kel.", "P1", "P2", "Nilai", "Status", "Pel."].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rs.map((r) => `<tr><td>${r.absen}</td><td class="nm">${esc(r.nama)}</td><td>${esc(r.nisn || "–")}</td><td>${r.teks === "Ya" ? "✓" : "–"}</td><td>${r.video === "Ya" ? "✓" : "–"}</td><td>${r.rk === "Ya" ? "✓" : "–"}</td><td>${r.tugas === "Ya" ? "✓" : "–"}</td><td>${esc(r.kel === "-" ? "–" : r.kel.replace("Kelompok ", ""))}</td><td>${r.p1 === "" || r.p1 == null ? "–" : r.p1}</td><td>${r.p2 === "" || r.p2 == null ? "–" : r.p2}</td><td><b>${r.best === "" ? "–" : r.best}</b></td><td>${esc(r.status)}</td><td>${r.pel}</td></tr>`).join("")}</tbody></table></div>`; };
+  const tab = (k) => { const rs = rows.filter((r) => r.kelas === k); return `<h3 class="lph">Kelas ${esc(k)} <small>${rs.length} siswa</small></h3><div class="kktw"><table class="tbl lpt"><thead><tr>${["No", "Nama", "NISN", "Teks", "Video", "Rangk.", "Tugas", "Kel.", "P1", "P2", "Nilai Rapor", "Status", "Pel."].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rs.map((r) => `<tr><td>${r.absen}</td><td class="nm">${esc(r.nama)}</td><td>${esc(r.nisn || "–")}</td><td>${r.teks === "Ya" ? "✓" : "–"}</td><td>${r.video === "Ya" ? "✓" : "–"}</td><td>${r.rk === "Ya" ? "✓" : "–"}</td><td>${r.tugas === "Ya" ? "✓" : "–"}</td><td>${esc(r.kel === "-" ? "–" : r.kel.replace("Kelompok ", ""))}</td><td>${r.p1 === "" || r.p1 == null ? "–" : r.p1}</td><td>${r.p2 === "" || r.p2 == null ? "–" : r.p2}</td><td><b>${r.best === "" ? "–" : r.best}</b></td><td>${esc(r.status)}</td><td>${r.pel}</td></tr>`).join("")}</tbody></table></div>`; };
   return `<div class="lpdoc" id="lapDoc"><div class="lpkop"><img src="${IMG_LOGO}" alt=""><div><b>${esc(m.sekolah)}</b><h2>${esc(m.judul)}</h2><span>${esc(m.mapel)}</span><span>${esc(m.bab)}</span></div></div>
     <div class="lpmeta"><span>Kelas: <b>${L.kelas ? esc(L.kelas) : "Semua kelas"}</b></span><span>KKM: <b>${KKM}</b></span><span>Dicetak: <b>${esc(m.tgl)}</b></span></div>
     <div class="lpsum"><div><b>${rows.length}</b><small>Siswa</small></div><div><b>${mulai}</b><small>Sudah mengerjakan</small></div><div><b>${tuntas}</b><small>Tuntas</small></div><div><b>${rata}</b><small>Rata-rata nilai</small></div></div>
@@ -8800,7 +8800,7 @@ function lpPdfOpt() {
   const kls = L.kelas ? [L.kelas] : KELAS.filter((k) => rows.some((r) => r.kelas === k));
   const blok = [{ k: "meta", t: ["Kelas: " + (L.kelas || "Semua kelas"), "KKM: " + KKM, "Dicetak: " + m.tgl] }, { k: "sum", items: [["Siswa", rows.length], ["Sudah mengerjakan", mulai], ["Tuntas", tuntas], ["Rata-rata nilai", rata]] }];
   blok.push({ k: "h", t: "Ringkasan per Kelas" }, { k: "tab", head: LP_RING, rows: ring, w: [1, 1, 1.2, 1, 1, 1.3, 1.2], al: ["l", "c", "c", "c", "c", "c", "c"], fs: 8.5 });
-  kls.forEach((k) => { const rs = rows.filter((r) => r.kelas === k); blok.push({ k: "h", t: "Kelas " + k + " (" + rs.length + " siswa)" }, { k: "tab", head: ["No", "Nama", "NISN", "Teks", "Video", "Rangk.", "Tugas", "Kel.", "P1", "P2", "Nilai", "Status", "Pel."], rows: rs.map((r, i) => [r.absen || i + 1, r.nama, r.nisn, r.teks, r.video, r.rk, r.tugas, r.kel, r.p1, r.p2, r.best, r.status, r.pel]), w: [.5, 3.2, 1.3, .7, .7, .7, .7, .9, .5, .5, .6, 1.3, .5], al: ["c", "l", "l", "c", "c", "c", "c", "c", "c", "c", "c", "l", "c"], fs: 7.5 }); });
+  kls.forEach((k) => { const rs = rows.filter((r) => r.kelas === k); blok.push({ k: "h", t: "Kelas " + k + " (" + rs.length + " siswa)" }, { k: "tab", head: ["No", "Nama", "NISN", "Teks", "Video", "Rangk.", "Tugas", "Kel.", "P1", "P2", "Nilai Rapor", "Status", "Pel."], rows: rs.map((r, i) => [r.absen || i + 1, r.nama, r.nisn, r.teks, r.video, r.rk, r.tugas, r.kel, r.p1, r.p2, r.best, r.status, r.pel]), w: [.5, 3.2, 1.3, .7, .7, .7, .7, .9, .5, .5, .6, 1.3, .5], al: ["c", "l", "l", "c", "c", "c", "c", "c", "c", "c", "c", "l", "c"], fs: 7.5 }); });
   blok.push({ k: "p", t: "Keterangan: Ya = sudah mengisi atau mengumpulkan. P1/P2 = nilai percobaan 1 dan 2. Pel. = jumlah pelanggaran." });
   return { land: true, judul: m.judul, bab: m.bab, blok };
 }
@@ -23358,6 +23358,68 @@ var KPV = { st: "muat", d: null, t: 0 };
     try { await nrSimpan(); NR.msg = "SAS " + r.nama + " disimpan."; } catch (er) { NR.err = "SAS belum tersimpan: " + ((er && er.message) || er); }
     render();
   });
+})();
+
+
+/* ===== v2.51.0: seluruh laporan/peringkat/analisis memakai NILAI RAPOR (Penilaian Akhir) sebagai nilai akhir ===== */
+(function () {
+  var _nl = nlBaris, sibuk = false;
+  nlBaris = function (semua) {
+    var rows = _nl.apply(this, arguments);
+    if (!S.teacher || sibuk) return rows;
+    if (!NR.d && !NR.muat && S.db) { try { nrMuatDoc().then(function () { try { window.nrPresReset(); if (S.teacher && ["laporan", "peringkat", "rekap", "guruhome", "nilsum"].indexOf(S.view) >= 0) render(); } catch (e) { /* abaikan */ } }); } catch (e) { /* abaikan */ } }
+    sibuk = true;
+    try {
+      var kk = {}; rows.forEach(function (r) { if (r.kelas && !kk[r.kelas]) { kk[r.kelas] = 1; if (!(NR.pres && NR.pres[r.kelas])) window.nrAda(r.kelas, "tg"); } });   /* siapkan dulu (pemanggilan bersarang memuat ulang baris) */
+      rows.forEach(function (r) {
+        var h = nrHitung(r), v = h.rapor; r.akhirHitungLama = r.akhir; r.akhir = v == null ? null : v;
+        r.status = v == null ? (r.ada ? "Belajar" : "Belum mengerjakan") : v >= KKM ? "Tuntas" : "Belum tuntas";
+      });
+    } catch (e) { window.__nle = String(e && e.stack || e).slice(0, 300); } finally { sibuk = false; }
+    return rows;
+  };
+})();
+
+
+/* ===== v2.52.0: Laporan memakai nilai rapor yang sama dengan Penilaian Akhir; tanda tangan + NIP guru pada tampilan layar dan PDF ===== */
+(function () {
+  var _ld = lpData;
+  lpData = function () {
+    var out = _ld.apply(this, arguments), mp = {};
+    try { nlBaris(true).forEach(function (r) { mp[r.kelas + "|" + r.nama] = r.akhir; }); } catch (e) { return out; }
+    out.forEach(function (r) {
+      var v = mp[r.kelas + "|" + r.nama];
+      if (v === undefined) return;
+      r.best = v == null ? "" : v; r.mulai = v != null;
+      r.status = v == null ? "Belum mengerjakan" : v >= KKM ? "Tuntas" : "Belum tuntas";
+    });
+    return out;
+  };
+  function sigAwal() { if (S.lpSigG === undefined) { try { S.lpSigG = JSON.parse(localStorage.getItem("lmsSigG") || "null"); } catch (e) { S.lpSigG = null; } } return S.lpSigG; }
+  function svgTtd(g) {
+    if (!g || !g.s || !g.s.length) return "";
+    var W = 240, H = 90, d = g.s.map(function (s) { return s.map(function (p, i) { return (i ? "L" : "M") + (p[0] * W).toFixed(1) + " " + (p[1] * H).toFixed(1); }).join(" ") + (s.length === 1 ? " l0.2 0" : ""); }).join(" ");
+    return '<svg viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" aria-label="Tanda tangan guru" style="display:block;margin:0 auto"><path d="' + d + '" fill="none" stroke="#0b1a73" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  var _lh = lpHtml;
+  lpHtml = function () {
+    var h = _lh.apply(this, arguments), m = lpMeta(), g = sigAwal();
+    h = h.replace(/<th>Nilai<\/th>/g, "<th>Nilai Rapor</th>");
+    var blok = '<div class="lpttd"><div><span>Abang, ' + esc(String(m.tgl).split(",")[0]) + "</span><span>" + esc(m.jab) + '</span>' +
+      '<div data-lpsig="1" role="button" tabindex="0" title="Ketuk untuk tanda tangan di layar" style="min-height:90px;min-width:240px;margin:4px auto;cursor:pointer;border-bottom:1px dashed #94a3b8;display:flex;align-items:center;justify-content:center;font-size:12px;color:#64748b">' + (svgTtd(g) || '<span class="lp-noprint">Ketuk di sini untuk tanda tangan</span>') + "</div>" +
+      "<b>" + esc(GURU_NAMA) + "</b><span>NIP. " + esc(GURU_NIP) + "</span>" + (g ? '<button type="button" class="btn ghost small lp-noprint" data-lpsig="hapus" style="margin-top:6px">Hapus tanda tangan</button>' : "") + "</div></div></div>";
+    return h.replace(/<div class="lpttd">[\s\S]*$/, blok);
+  };
+  var st = document.createElement("style"); st.textContent = "@media print{.lp-noprint{display:none!important}}"; document.head.appendChild(st);
+  document.addEventListener("click", async function (e) {
+    var t = e.target.closest && e.target.closest("[data-lpsig]"); if (!t || !S.teacher) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (t.dataset.lpsig === "hapus") { S.lpSigG = null; try { localStorage.removeItem("lmsSigG"); } catch (x) { /* abaikan */ } lpPaint(); return; }
+    var r = await ttdDialog(false); if (r && r.g) { S.lpSigG = r.g; lpPaint(); }
+  }, true);
+  /* unduhan PDF memakai tanda tangan yang sudah diisi di layar; bila kosong, jendela tanda tangan muncul saat unduh */
+  var _po = lpPdfOpt;
+  lpPdfOpt = function () { var o = _po.apply(this, arguments), g = sigAwal(); if (g) { o.sigG = g; o.sigSiap = true; } return o; };
 })();
 
 
