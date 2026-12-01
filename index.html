@@ -4874,7 +4874,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.70.0";
+var APP_V = "2.71.0";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -24062,7 +24062,7 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
       '<div class="field"><label class="l">Jenis lembar</label><select data-sf="fmt"><option value="sas"' + (sas ? " selected" : "") + '>LJK SAS SMA N 1 Abang (30 PG + esai)</option><option value="umum"' + (sas ? "" : " selected") + ">LJK umum (dibuat aplikasi)</option></select></div>" +
       (sas ? "" : '<div class="field"><label class="l">Kelas</label><select data-sf="kelas">' + opt(KELAS, f.kelas) + '</select></div><div class="field"><label class="l">Jumlah soal</label><select data-sf="n">' + opt(KN, f.n) + '</select></div><div class="field"><label class="l">Pilihan jawaban</label><select data-sf="opsi">' + opt([4, 5], f.opsi) + "</select></div>") + "</div>" +
       '<div class="field"><label class="l">Kunci jawaban pilihan ganda (' + n + ' huruf A–E, mis. ' + "ABCDE".repeat(6).slice(0, Math.min(10, n)) + ')</label><input data-sf="kA" value="' + esc(f.kA) + '" autocapitalize="characters" spellcheck="false"><div class="hint">' + String(f.kA).replace(/[^A-Za-z]/g, "").length + " / " + n + " huruf</div></div>" +
-      (sas ? '<p class="hint">Kelas, nomor absen, dan NIS dibaca dari lembar. Atur bobot nilai dan kunci esai di tab <b>Pengaturan Nilai</b>.</p>' : '<div class="field"><label class="l">Kunci paket B (kosongkan bila satu paket)</label><input data-sf="kB" value="' + esc(f.kB) + '" autocapitalize="characters" spellcheck="false"></div>') +
+      kunciPanel() + (sas ? '<p class="hint">Kelas, nomor absen, dan NIS dibaca dari lembar. Atur bobot nilai dan kunci esai di tab <b>Pengaturan Nilai</b>.</p>' : '<div class="field"><label class="l">Kunci paket B (kosongkan bila satu paket)</label><input data-sf="kB" value="' + esc(f.kB) + '" autocapitalize="characters" spellcheck="false"></div>') +
       '<div class="row" style="gap:6px"><button type="button" class="btn" data-sl="simpan">' + (e ? "Simpan perubahan" : "Simpan ujian") + "</button>" + (e ? '<button type="button" class="btn ghost" data-sl="batal">Batal</button>' : "") + "</div>";
   }
   function tabSet() {
@@ -24071,7 +24071,7 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
       '<p class="hint">Nilai akhir = (nilai PG × ' + s.bPG + " + nilai esai × " + s.bE + ") ÷ " + ((+s.bPG || 0) + (+s.bE || 0)) + ". Bobot tidak harus berjumlah 100, otomatis diseimbangkan.</p>" +
       '<h3 style="margin:10px 0 4px">Skor pilihan ganda</h3><div class="ms-g"><div class="field"><label class="l">Poin tiap jawaban benar</label><input type="number" min="0" step="0.5" data-ss="poin" value="' + esc(s.poin) + '"></div><div class="field"><label class="l">Pengurang tiap jawaban salah</label><input type="number" min="0" step="0.25" data-ss="salah" value="' + esc(s.salah) + '"></div></div>' +
       '<p class="hint">Jawaban kosong dan ganda (dua bulatan) bernilai 0 tanpa pengurang. Nilai PG = poin ÷ (jumlah soal × poin benar) × 100.</p>' +
-      '<h3 style="margin:10px 0 4px">Esai (koreksi AI)</h3><div class="field"><label class="l">Ketegasan penilaian AI</label><select data-ss="ketat">' + ["longgar", "sedang", "ketat"].map(function (k) { return "<option" + (k === s.ketat ? " selected" : "") + ">" + k + "</option>"; }).join("") + "</select></div>" +
+      '<h3 style="margin:10px 0 4px">Esai (koreksi AI)</h3><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><label class="btn ghost small" style="cursor:pointer">Unggah rubrik esai dari berkas<input type="file" accept="image/*,application/pdf,.pdf,.docx,.xlsx,.odt,.ods,.csv,.txt,.md,.rtf,.html" data-sl="knfile" data-ctx="set" style="position:absolute;opacity:0;width:0;height:0"></label><span class="hint" id="slK">' + esc(LJK.kmsg || "") + '</span></div><div class="field"><label class="l">Ketegasan penilaian AI</label><select data-ss="ketat">' + ["longgar", "sedang", "ketat"].map(function (k) { return "<option" + (k === s.ketat ? " selected" : "") + ">" + k + "</option>"; }).join("") + "</select></div>" +
       s.esai.map(function (e, i) { return '<div style="border:1px solid var(--line,#e2e8f0);border-radius:10px;padding:8px;margin:6px 0"><div class="row" style="gap:8px;align-items:flex-end"><b>Esai ' + (i + 1) + '</b><div class="field" style="width:130px"><label class="l">Skor maksimal</label><input type="number" min="1" data-ses="maks" data-i="' + i + '" value="' + esc(e.maks) + '"></div><button type="button" class="btn ghost small danger" data-sl="esdel" data-i="' + i + '">Hapus</button></div><div class="field"><label class="l">Kunci / pedoman jawaban dan rubrik (agar AI menilai tepat)</label><textarea rows="3" data-ses="kunci" data-i="' + i + '" placeholder="Mis. Jawaban benar memuat: (1) ..., (2) ... Skor penuh bila lengkap.">' + esc(e.kunci) + "</textarea></div></div>"; }).join("") +
       '<div class="row" style="gap:6px"><button type="button" class="btn ghost" data-sl="esadd">+ Tambah soal esai</button><span class="hint">Total skor esai: <b>' + tm + "</b></span></div>" +
       '<div class="row" style="gap:6px;margin-top:10px"><button type="button" class="btn" data-sl="setsimpan">Simpan pengaturan</button></div><p class="hint" id="slS" role="status">' + esc(LJK.msg) + "</p>";
@@ -24134,7 +24134,83 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
     LJK.busy = false; LJK.log.forEach(function (r) { if (!r.err) { hitung(u, r); if (r.absen != null && r.kelas) { LJK.hasil[u.id] = LJK.hasil[u.id] || {}; LJK.hasil[u.id][kunciRec(r.kelas, r.absen)] = r; } } });
     var ok = await simpanServer(); LJK.msg = "Selesai. " + (ok ? "Tersimpan." : "Tersimpan di perangkat (server belum terjangkau)."); render();
   }
-  window.__ljk = { gambar: gambar, baca: baca, nilai: nilai, tata: tata, LJK: LJK, hitung: hitung, potongEsai: potongEsai, pdfGambar: pdfGambar, sumber: sumber, siap: true };
+  /* ---------- unggah kunci jawaban dari berkas (foto, PDF, Word, Excel, CSV, teks, dll.) ---------- */
+  function le16(b, o) { return b[o] | (b[o + 1] << 8); }
+  function le32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
+  async function inflateRaw(u8) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()); }
+  function zipBuka(b) {
+    var e = -1, i; for (i = b.length - 22; i >= Math.max(0, b.length - 70000); i--) if (le32(b, i) === 0x06054b50) { e = i; break; } if (e < 0) throw new Error("zip-rusak");
+    var n = le16(b, e + 10), p = le32(b, e + 16), ent = {}, dec = new TextDecoder();
+    for (i = 0; i < n; i++) { if (le32(b, p) !== 0x02014b50) break; var nl = le16(b, p + 28), xl = le16(b, p + 30), cl = le16(b, p + 32); ent[dec.decode(b.subarray(p + 46, p + 46 + nl))] = { m: le16(b, p + 10), cs: le32(b, p + 20), lo: le32(b, p + 42) }; p += 46 + nl + xl + cl; }
+    return { nama: Object.keys(ent), ambil: async function (nm) { var z = ent[nm]; if (!z) return null; var o = z.lo, s = o + 30 + le16(b, o + 26) + le16(b, o + 28), d = b.subarray(s, s + z.cs); return z.m === 0 ? d : await inflateRaw(d); } };
+  }
+  function xmlTeks(s) { return s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }).replace(/&amp;/g, "&"); }
+  async function teksZip(file, jenis) {
+    var z = zipBuka(new Uint8Array(await file.arrayBuffer())), dec = new TextDecoder();
+    if (jenis === "docx") { var d = await z.ambil("word/document.xml"); if (!d) throw new Error("docx-rusak"); return xmlTeks(dec.decode(d).replace(/<w:tab\/>/g, "\t").replace(/<\/w:p>/g, "\n").replace(/<w:br\/>/g, "\n").replace(/<[^>]+>/g, "")); }
+    if (jenis === "odf") { var c = await z.ambil("content.xml"); if (!c) throw new Error("odf-rusak"); return xmlTeks(dec.decode(c).replace(/<\/text:(p|h)>/g, "\n").replace(/<\/table:table-cell>/g, "\t").replace(/<\/table:table-row>/g, "\n").replace(/<[^>]+>/g, "")); }
+    var ss = [], sx = await z.ambil("xl/sharedStrings.xml"); if (sx) dec.decode(sx).replace(/<si>([\s\S]*?)<\/si>/g, function (m, g) { var t = ""; g.replace(/<t[^>]*>([\s\S]*?)<\/t>/g, function (m2, h) { t += h; }); ss.push(xmlTeks(t)); return ""; });
+    var out = "", sh = z.nama.filter(function (x) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(x); }).sort();
+    for (var i = 0; i < sh.length; i++) { var x = dec.decode(await z.ambil(sh[i])); x.replace(/<row[^>]*>([\s\S]*?)<\/row>/g, function (m, r) { var cells = []; r.replace(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, function (m2, at, inner) { inner = inner || ""; var v = /<v>([\s\S]*?)<\/v>/.exec(inner), t = /t="(\w+)"/.exec(at), val = ""; if (t && t[1] === "s" && v) val = ss[+v[1]] || ""; else if (t && t[1] === "inlineStr") { inner.replace(/<t[^>]*>([\s\S]*?)<\/t>/g, function (m3, g3) { val += g3; }); val = xmlTeks(val); } else if (v) val = xmlTeks(v[1]); cells.push(val); return ""; }); out += cells.join("\t") + "\n"; return ""; }); out += "\n"; }
+    return out;
+  }
+  function kunciDariTeks(t, n) {
+    var m, map = {}, re = /(?:^|[\s,;(])(\d{1,3})\s*[\.\)\-:=,\t ]\s*\(?([A-Ea-e])\)?(?=[\s,;.)]|$)/g, i;
+    while ((m = re.exec(t))) { var no = +m[1]; if (no >= 1 && no <= n && !map[no]) map[no] = m[2].toUpperCase(); }
+    if (Object.keys(map).length >= Math.max(3, n * 0.5)) { var s = ""; for (i = 1; i <= n; i++) s += map[i] || "?"; return s; }
+    var toks = t.split(/[\s,;|\/\-]+/).filter(Boolean), run = [], best = [];
+    toks.forEach(function (tok) { if (/^[A-Ea-e]+$/.test(tok)) run = run.concat(tok.toUpperCase().split("")); else { if (run.length > best.length) best = run; run = []; } }); if (run.length > best.length) best = run;
+    if (best.length >= Math.max(5, n * 0.8) && best.length <= n + 5) return best.slice(0, n).join("") + "?".repeat(Math.max(0, n - best.length));
+    return null;
+  }
+  function rubrikDariTeks(t) {
+    var i = t.search(/(^|\n)\s*(bagian\s*)?(soal\s*)?(esai|uraian)\b/i); if (i < 0) return []; var s = t.slice(i).replace(/^\s*\n?[^\n]*\n/, ""), parts = s.split(/(?:^|\n)\s*(\d{1,2})\s*[\.\)]\s+/), out = [];
+    for (var k = 1; k < parts.length; k += 2) out.push({ no: +parts[k], kunci: String(parts[k + 1] || "").trim().slice(0, 1500) }); return out;
+  }
+  function b64Buf(u8) { var s = ""; for (var i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); }
+  function jpegAi(cv) { var sc = Math.min(1, 1500 / Math.max(cv.width, cv.height)), o = document.createElement("canvas"); o.width = Math.round(cv.width * sc); o.height = Math.round(cv.height * sc); o.getContext("2d").drawImage(cv, 0, 0, o.width, o.height); return o.toDataURL("image/jpeg", 0.82).split(",")[1]; }
+  async function kunciAi(muatan, uj) {
+    var r = await aiMinta("kuncifile", Object.assign({ n: uj.n, opsi: uj.opsi, esai: true }, muatan)), pg = String((r && r.pg) || "").toUpperCase().replace(/[^A-E]/g, "?"); if (pg.length < uj.n) pg += "?".repeat(uj.n - pg.length); pg = pg.slice(0, uj.n);
+    return { pg: /[A-E]/.test(pg) ? pg : "", esai: ((r && r.esai) || []).map(function (e) { return { no: +e.no || 0, kunci: String(e.kunci || "").slice(0, 1500) }; }).filter(function (e) { return e.no && e.kunci; }), src: "dibaca AI" };
+  }
+  async function bacaKunciBerkas(file, uj) {
+    var nama = String(file.name || "").toLowerCase(), tipe = String(file.type || ""), n = uj.n, teks = null;
+    if (/\.(txt|csv|tsv|md|json)$/.test(nama) || /^text\/(plain|csv)/.test(tipe)) teks = await file.text();
+    else if (/\.docx$/.test(nama)) teks = await teksZip(file, "docx"); else if (/\.(odt|ods)$/.test(nama)) teks = await teksZip(file, "odf"); else if (/\.xlsx$/.test(nama)) teks = await teksZip(file, "xlsx");
+    else if (/\.rtf$/.test(nama)) teks = (await file.text()).replace(/\\par[d]?/g, "\n").replace(/\\'[0-9a-f]{2}/gi, "").replace(/\\[a-z]+-?\d* ?/gi, "").replace(/[{}]/g, "");
+    else if (/\.html?$/.test(nama) || /html/.test(tipe)) teks = (await file.text()).replace(/<(br|\/p|\/tr|\/div|\/li|\/h\d)[^>]*>/gi, "\n").replace(/<\/t[dh]>/gi, "\t").replace(/<[^>]+>/g, "");
+    else if (/\.(doc|xls|ppt|pptx)$/.test(nama)) throw new Error("Format " + nama.slice(nama.lastIndexOf(".")) + " belum bisa dibaca. Simpan ulang sebagai .docx, .xlsx, atau PDF.");
+    if (teks != null) {
+      var pg = kunciDariTeks(teks, n), es = rubrikDariTeks(teks); if (pg || es.length) return { pg: pg || "", esai: es, src: "teks berkas" };
+      if (teks.replace(/\s/g, "").length < 5) throw new Error("Berkas kosong."); return await kunciAi({ teks: teks.slice(0, 9000) }, uj);
+    }
+    var pdf = /pdf/.test(tipe) || /\.pdf$/.test(nama), imgs = [];
+    try { imgs = pdf ? (await pdfGambar(file)).filter(function (c) { return !c.err; }) : [await bacaFile(file)]; } catch (e) { imgs = []; }
+    for (var i = 0; i < imgs.length; i++) { var r = baca(imgs[i], { fmt: uj.fmt, n: uj.n, opsi: uj.opsi, kelas: uj.kelas || "" }); if (r && !r.err) { var js = r.jawab.map(function (x) { return x && x !== "*" ? x : "?"; }).join(""); if (js.replace(/\?/g, "").length >= n * 0.6) return { pg: js, esai: [], src: "lembar LJK yang diisi" }; } }
+    if (pdf && file.size < 6e6) return await kunciAi({ pdf: b64Buf(new Uint8Array(await file.arrayBuffer())) }, uj);
+    if (imgs.length) return await kunciAi({ imgs: imgs.slice(0, 3).map(jpegAi) }, uj);
+    throw new Error("Berkas tidak bisa dibaca. Gunakan foto (JPG/PNG), PDF, .docx, .xlsx, .csv, atau .txt.");
+  }
+  async function prosesKunci(files, ctx) {
+    var f = files[0]; if (!f) return; var uj = ctx === "set" ? ujAktif() : { fmt: LJK.f.fmt, n: LJK.f.fmt === "sas" ? 30 : LJK.f.n, opsi: LJK.f.fmt === "sas" ? 5 : LJK.f.opsi, kelas: LJK.f.kelas }; if (!uj) return;
+    var m = document.getElementById("slK"), say2 = function (t) { LJK.kmsg = t; if (m) m.textContent = t; }; say2("Membaca " + f.name + "…");
+    try { var r = await bacaKunciBerkas(f, uj);
+      if (ctx === "set") { var s = setU(uj), n2 = 0; r.esai.forEach(function (e) { while (s.esai.length < e.no) s.esai.push({ maks: 10, kunci: "" }); s.esai[e.no - 1].kunci = e.kunci; n2++; }); LJK.kmsg = n2 ? "Rubrik " + n2 + " esai terbaca dari berkas (" + r.src + "). Periksa lalu tekan Simpan pengaturan." : "Tidak ada rubrik esai di berkas ini." + (r.pg ? " Kunci PG terbaca; gunakan di tab Ujian & Kunci." : ""); }
+      else { LJK.kn = r; LJK.kmsg = (r.pg || r.esai.length) ? "Terbaca (" + r.src + "). Periksa lalu pilih Pakai." : "Tidak ada kunci yang bisa dikenali di berkas ini."; }
+    } catch (e) { LJK.kmsg = /ai-|izin|aksi|jenis|belum-diatur|batas|format/.test(String((e && e.message) || e)) ? (/jenis|aksi/.test(String((e && e.message) || e)) ? "Pembaca kunci AI belum terpasang di server: tempel TambahanKunci.gs di Apps Script lalu Terapkan ulang." : aiPesanGalat(e)) : String((e && e.message) || "Berkas gagal dibaca."); }
+    render();
+  }
+  function kunciPanel() {
+    var k = LJK.kn, acc = ".jpg,.jpeg,.png,.webp,.gif,.bmp,.pdf,.docx,.xlsx,.odt,.ods,.csv,.tsv,.txt,.md,.rtf,.html,.htm,.json,image/*,application/pdf";
+    var h = '<div style="border:1px dashed var(--line,#cbd5e1);border-radius:12px;padding:10px;margin:10px 0"><b>Unggah kunci jawaban dari berkas</b><div class="hint">Mendukung foto (JPG, PNG, WebP), PDF, Word (.docx), Excel (.xlsx), CSV, teks, ODT/ODS, RTF, dan HTML. Bisa berupa lembar LJK yang sudah diisi guru, daftar kunci, atau dokumen soal lengkap dengan kunci dan rubrik esai.</div>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><label class="btn ghost small" style="cursor:pointer">Ambil foto kunci<input type="file" accept="image/*" capture="environment" data-sl="knfile" data-ctx="form" style="position:absolute;opacity:0;width:0;height:0"></label><label class="btn small" style="cursor:pointer">Pilih berkas kunci<input type="file" accept="' + acc + '" data-sl="knfile" data-ctx="form" style="position:absolute;opacity:0;width:0;height:0"></label></div><p class="hint" id="slK" role="status">' + esc(LJK.kmsg || "") + "</p>";
+    if (k) {
+      h += (k.pg ? '<div class="field"><label class="l">Kunci PG terbaca (? = tidak terbaca, bisa diedit)</label><input data-sl="knpg" value="' + esc(k.pg) + '" spellcheck="false"><div class="hint">' + k.pg.split("").map(function (c, i) { return (i + 1) + (c === "?" ? '<b style="color:#b91c1c">?</b>' : c); }).join(" ") + '</div><button type="button" class="btn small" data-sl="knpakai">Pakai sebagai kunci PG</button></div>' : "") +
+        (k.esai.length ? '<div class="field"><label class="l">Rubrik esai terbaca</label>' + k.esai.map(function (e, i) { return '<div class="hint"><b>Esai ' + e.no + ":</b></div><textarea rows=\"2\" data-sl=\"knes\" data-i=\"" + i + "\" style=\"width:100%\">" + esc(e.kunci) + "</textarea>"; }).join("") + '<button type="button" class="btn small" data-sl="knesai">Pakai sebagai rubrik esai</button></div>' : "");
+    }
+    return h + "</div>";
+  }
+  window.__ljk = { kunciDariTeks: kunciDariTeks, rubrikDariTeks: rubrikDariTeks, bacaKunciBerkas: bacaKunciBerkas, gambar: gambar, baca: baca, nilai: nilai, tata: tata, LJK: LJK, hitung: hitung, potongEsai: potongEsai, pdfGambar: pdfGambar, sumber: sumber, siap: true };
   document.addEventListener("input", function (e) { var t = e.target; if (!t || !t.dataset) return; if (t.dataset.sf) { var k = t.dataset.sf; LJK.f[k] = (k === "n" || k === "opsi") ? +t.value : t.value; if (k === "kA") { var h = t.parentNode.querySelector(".hint"); if (h) h.textContent = String(t.value).replace(/[^A-Za-z]/g, "").length + " / " + (LJK.f.fmt === "sas" ? 30 : LJK.f.n) + " huruf"; } } });
   document.addEventListener("change", function (e) {
     var t = e.target; if (!t || !t.dataset) return; var u = ujAktif();
@@ -24142,6 +24218,9 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
     else if (t.dataset.sf === "fmt") { LJK.f.fmt = t.value; render(); }
     else if (t.dataset.sf === "kelas") LJK.f.kelas = t.value;
     else if (t.dataset.sl === "pilih") { LJK.sel = t.value; LJK.log = []; LJK.msg = ""; LJK.det = ""; render(); }
+    else if (t.dataset.sl === "knfile") { var kf = Array.prototype.slice.call(t.files || []), kc = t.dataset.ctx; t.value = ""; prosesKunci(kf, kc); }
+    else if (t.dataset.sl === "knpg") { if (LJK.kn) LJK.kn.pg = String(t.value).toUpperCase().replace(/[^A-E?]/g, "?"); render(); }
+    else if (t.dataset.sl === "knes") { var ke = LJK.kn && LJK.kn.esai[+t.dataset.i]; if (ke) ke.kunci = t.value; }
     else if (t.dataset.sl === "file") { var fs = Array.prototype.slice.call(t.files || []); t.value = ""; proses(fs); }
     else if (t.dataset.ss && u) { var s = setU(u); s[t.dataset.ss] = t.dataset.ss === "ketat" ? t.value : (+t.value || 0); render(); }
     else if (t.dataset.ses && u) { var e2 = setU(u).esai[+t.dataset.i]; if (e2) { e2[t.dataset.ses] = t.dataset.ses === "maks" ? (+t.value || 1) : t.value; if (t.dataset.ses === "maks") render(); } }
@@ -24159,6 +24238,7 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
       var f = LJK.f, sas = f.fmt === "sas", n = sas ? 30 : f.n, opsi = sas ? 5 : f.opsi, ka = String(f.kA).toUpperCase().replace(/[^A-Z]/g, ""), kb = sas ? "" : String(f.kB).toUpperCase().replace(/[^A-Z]/g, ""), ok = new RegExp("^[" + HUR.slice(0, opsi) + "]+$");
       if (!String(f.nama).trim()) { toast("Isi nama ujian."); return; } if (ka.length !== n || !ok.test(ka)) { toast("Kunci harus " + n + " huruf " + HUR.slice(0, opsi) + "."); return; } if (kb && (kb.length !== n || !ok.test(kb))) { toast("Kunci B harus " + n + " huruf " + HUR.slice(0, opsi) + "."); return; }
       var old = LJK.edit && LJK.ujian.find(function (x) { return x.id === LJK.edit; }), ob = { id: LJK.edit || "u" + Date.now().toString(36), nama: String(f.nama).trim(), kelas: sas ? "Semua kelas" : f.kelas, fmt: f.fmt, n: n, opsi: opsi, kA: ka, kB: kb, set: old ? old.set : (LJK.ujian.length ? JSON.parse(JSON.stringify(LJK.ujian[LJK.ujian.length - 1].set || DEF())) : DEF()) };
+      if (f.esaiR && f.esaiR.length) { f.esaiR.forEach(function (e) { while (ob.set.esai.length < e.no) ob.set.esai.push({ maks: 10, kunci: "" }); ob.set.esai[e.no - 1].kunci = e.kunci; }); f.esaiR = null; LJK.kn = null; }
       var ix = LJK.ujian.findIndex(function (x) { return x.id === ob.id; }); if (ix >= 0) LJK.ujian[ix] = ob; else LJK.ujian.push(ob); LJK.sel = ob.id; LJK.edit = ""; LJK.f = { nama: "", kelas: f.kelas, fmt: f.fmt, n: f.n, opsi: f.opsi, kA: "", kB: "" };
       hitungSemua(ob); var s = await simpanServer(); toast(s ? "Ujian tersimpan." : "Tersimpan di perangkat."); render();
     }
@@ -24166,6 +24246,8 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
     else if (a === "batal") { LJK.edit = ""; LJK.f = { nama: "", kelas: LJK.f.kelas, fmt: LJK.f.fmt, n: 20, opsi: 5, kA: "", kB: "" }; render(); }
     else if (a === "hapus") { if (!confirm("Hapus ujian ini beserta hasil scan-nya?")) return; var id = b.dataset.id; LJK.ujian = LJK.ujian.filter(function (q) { return q.id !== id; }); delete LJK.hasil[id]; if (LJK.sel === id) LJK.sel = ""; await simpanServer(); render(); }
     else if (a === "pdf") { var uj = LJK.ujian.find(function (q) { return q.id === b.dataset.id; }); if (uj) toast(unduhLjk(uj) ? "LJK (PDF) diunduh. Cetak pada kertas A4 skala 100%." : "Unduhan tidak didukung di tampilan ini."); }
+    else if (a === "knpakai" && LJK.kn) { LJK.f.kA = LJK.kn.pg; LJK.kmsg = "Kunci PG dimasukkan ke formulir. Tekan Simpan ujian."; render(); }
+    else if (a === "knesai" && LJK.kn) { LJK.f.esaiR = LJK.kn.esai.slice(); LJK.kmsg = "Rubrik esai disiapkan. Tekan Simpan ujian untuk menyimpannya."; render(); }
     else if (a === "esadd" && u) { setU(u).esai.push({ maks: 10, kunci: "" }); render(); }
     else if (a === "esdel" && u) { setU(u).esai.splice(+b.dataset.i, 1); render(); }
     else if (a === "setsimpan" && u) { hitungSemua(u); var s2 = await simpanServer(); LJK.msg = s2 ? "Pengaturan tersimpan. Nilai yang sudah ada dihitung ulang." : "Tersimpan di perangkat (server belum terjangkau)."; render(); }
