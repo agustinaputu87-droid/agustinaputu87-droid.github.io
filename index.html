@@ -4872,7 +4872,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.67.2";
+var APP_V = "2.67.3";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -17064,6 +17064,11 @@ var RP = { tasks: [], tOk: false, tBusy: false, tab: "rem", k: "", ed: null, sub
   }
   function paint(m) { if (S.view === m && S.teacher) { var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest && a.closest("#kgForm")) return; render(); } }
   function kompres(file) { return window.fotoOptimal(file); }
+  async function diagIzin(em) {
+    if (em === "aksi") return "Skrip server (Code.gs) belum versi terbaru dan belum mendukung unggah foto. Pasang versi terbaru lalu terapkan ulang.";
+    try { var u = syncUrl(); await syncCall(u, { a: "list", c: "hasil" }, 15000); return "Server menerima kata sandi guru tetapi menolak unggah ke Google Drive. Buka skrip Apps Script, jalankan satu fungsi yang memakai DriveApp lalu berikan izin Drive, kemudian Terapkan ulang (Deploy versi baru)."; }
+    catch (e) { return "Server menolak kata sandi guru (izin). Keluar, lalu masuk lagi memakai kata sandi yang sama dengan kunci di skrip Apps Script (kata sandi lama, bila kata sandi pernah diganti di Master Data)."; }
+  }
   async function unggah(m, file, tgl) {
     var u = ""; try { u = syncUrl(); } catch (e) { u = ""; } if (!u) throw new Error("Server belum tersambung.");
     var b64 = await kompres(file), nm = m + "-" + tgl + "-" + rand4() + ".jpg";
@@ -18003,7 +18008,7 @@ var RP = { tasks: [], tOk: false, tBusy: false, tab: "rem", k: "", ed: null, sub
       var m = t.dataset.kgfoto, s = ST[m], files = Array.prototype.slice.call(t.files || []); t.value = ""; if (!files.length || !s.f) return; s.upErr = "";
       for (var i = 0; i < files.length; i++) {
         s.up = "Mengunggah foto " + (i + 1) + " dari " + files.length + " ke Google Drive…"; var el = document.getElementById("kgUp"); if (el) el.textContent = s.up; else render();
-        try { var r = await unggah(m, files[i], s.f.tgl || hariIni()); s.f.foto = (s.f.foto || []).concat([r]); } catch (er) { s.upErr = "Foto " + (i + 1) + " gagal: " + String((er && er.message) || "tidak bisa diunggah."); s.msg = ""; break; }
+        try { var r = await unggah(m, files[i], s.f.tgl || hariIni()); s.f.foto = (s.f.foto || []).concat([r]); } catch (er) { var em = String((er && er.message) || "tidak bisa diunggah."); if (em === "izin" || em === "aksi") em = await diagIzin(em); s.upErr = "Foto " + (i + 1) + " gagal: " + em; s.msg = ""; break; }
       }
       s.up = ""; render();
       if (M[m].ai && (s.f.foto || []).length) await aiKegiatan(m, true);
