@@ -2094,7 +2094,7 @@ async function guruCocok(u, p) {
 function viewGuruLogin() {
   return lpShell(`<img class="lp-logo" src="${IMG_LOGO}" alt="Logo MANAGEMENT PANDITA"><p class="lp-sub" style="margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:.3px;text-transform:uppercase">Penilaian Agama Hindu Terintegrasi Data Akademik</p><div class="stack"><div class="stack"><h1 style="text-align:center">Login Guru</h1><p class="lead skrw"><span class="skr" lang="sa">ॐ अविघ्नमस्तु नमः सिद्धम्</span><span class="skl">Om Awighnam Astu Namo Siddham</span></p></div>
     <form id="fGuru" class="stack" autocomplete="off" novalidate>
-      <div class="field"><label class="l" for="inGU">Nama pengguna</label><input type="text" id="inGU" autocapitalize="none" autocorrect="off" spellcheck="false" required></div>
+      <div class="field"><label class="l" for="inGU">Nama pengguna atau email</label><input type="text" id="inGU" autocapitalize="none" autocorrect="off" spellcheck="false" required></div>
       <div class="field"><label class="l" for="inGP">Kata sandi</label><div class="pw"><input type="password" id="inGP" required autocomplete="current-password"><button type="button" class="pwbtn" data-act="pw-toggle" aria-label="Tampilkan kata sandi" aria-pressed="false"><svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 5.2A10.4 10.4 0 0112 5c6.4 0 10 7 10 7a17 17 0 01-3.2 4M6.5 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.8 0 3.4-.5 4.8-1.2M9.9 9.9a3 3 0 004.2 4.2"/></svg></button></div></div>
       <p class="hint" id="guruErr" role="alert" style="color:var(--bad)">${esc(S.guruErr || "")}</p>
       <div class="row"><button class="btn" type="submit">Masuk</button>${appRole() === "guru" ? "" : '<button class="btn ghost" type="button" data-act="guru-batal">Kembali</button>'}</div>
@@ -4872,7 +4872,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.66.4";
+var APP_V = "2.67.0";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -23631,6 +23631,7 @@ var KPV = { st: "muat", d: null, t: 0 };
   }
   var MKA = [
     ["mdUmum", "Identitas & Sekolah", "Nama guru, NIP, mata pelajaran, sekolah, KKM, dan wali kelas untuk seluruh laporan.", "gear", "#2563eb", "#0ea5e9"],
+    ["mdAkun", "Akun Login Guru", "Ganti nama pengguna (boleh email) dan kata sandi login guru.", "lock", "#be123c", "#f97316"],
     ["mdTp", "Tahun Pelajaran & Semester", "Atur tahun pelajaran dan semester aktif yang dipakai di seluruh menu.", "doc", "#0d9488", "#22c55e"],
     ["mdKelas", "Kelola Kelas", "Tambah, ubah, dan atur daftar kelas yang diajar.", "grid", "#7c3aed", "#ec4899"]
   ], MKB = [["mdJg", "Jadwal Guru", "Jadwal mengajar mingguan untuk Jurnal, Absensi, dan modul.", "clock", "#0ea5e9", "#6366f1"]];
@@ -23642,6 +23643,7 @@ var KPV = { st: "muat", d: null, t: 0 };
   }
   function isiSek(sec) {
     if (sec === "mdUmum") return '<div class="pnl stack pg" id="mdUmum">' + tabUmum() + "</div>";
+    if (sec === "mdAkun") return '<div class="pnl stack pg" id="mdAkun">' + (window.akunHtml ? window.akunHtml() : "") + "</div>";
     if (sec === "mdTp") return '<div class="pnl stack pg" id="mdTp">' + tanpaCrumb(viewTahunPel()) + "</div>";
     if (sec === "mdKelas") return '<div class="pnl stack pg" id="mdKelas">' + tanpaCrumb(viewKelolaKelas()) + "</div>";
     if (sec === "mdJg") return '<div class="pnl stack pg" id="mdJg">' + tanpaCrumb(viewJadwalGuru()) + "</div>";
@@ -23737,6 +23739,67 @@ var KPV = { st: "muat", d: null, t: 0 };
   var st = document.createElement("style"); st.id = "jmmin-css";
   st.textContent = "#jmBody .pw-w{padding:5px 78px 5px 9px!important;flex:1 0 190px!important;max-width:none!important;min-height:0!important}#jmBody .pw-w .pw-tt{font-size:12.5px}#jmBody .pw-w .pw-mt{flex-wrap:nowrap!important;overflow:hidden;font-size:11px;gap:5px}#jmBody .pw-w .pw-bk,#jmBody .pw-w .pw-st{font-size:10px;padding:0 5px}#jmBody .pw-day{min-height:64px;padding-right:40px}#jmBody .pw-dn b{font-size:14px}#jmBody .jm-top{margin:0 0 6px!important}#jmBody .jm-top b{font-size:14px}#jmBody .jm-top small{font-size:12px}#jmBody .jm-top .btn{min-height:0!important;padding:7px 14px!important;font-size:13px!important}#jmBody .jm-top select{min-height:0!important;padding:6px 10px!important;font-size:13px}#jmBody .jm-kosong{padding:10px 14px!important;font-size:12.5px;margin:0 0 6px}#jmBody .sw-b{width:32px;height:32px}#jmBody .sw-t{font-size:14px}";
   document.head.appendChild(st);
+})();
+
+/* ===== v2.67.0: Akun login guru (nama pengguna boleh email) di Master Data ===== */
+var AKUN = { h: "", ok: false, msg: "", busy: false, mask: "" };
+(function () {
+  var LK = "pandita_akun_h", LM = "pandita_akun_m";
+  try { AKUN.h = localStorage.getItem(LK) || ""; AKUN.mask = localStorage.getItem(LM) || ""; } catch (e) { /* abaikan */ }
+  async function akunHash(u, p) {
+    var s = SALT + "|guru|" + String(u).trim().toLowerCase() + "|" + p;
+    try { if (window.crypto && crypto.subtle && window.TextEncoder) { var d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return Array.from(new Uint8Array(d)).map(function (x) { return x.toString(16).padStart(2, "0"); }).join(""); } } catch (e) { /* cadangan */ }
+    return "c" + cyrb(s).toString(36);
+  }
+  var _gc = guruCocok;
+  guruCocok = async function (u, p) {
+    if (await _gc(u, p)) return true;
+    if (!AKUN.h) return false;
+    return (await akunHash(u, p)) === AKUN.h;
+  };
+  var tries = 0;
+  async function tarik() {
+    if (AKUN.ok || tries > 8) return; tries++;
+    try { var u = syncUrl(); if (!u) return; var j = await syncCall(u, { a: "get", p: "konten/akun" }, 12000), d = j && j.d; AKUN.ok = true; var h = d && typeof d.h === "string" ? d.h : ""; if (h !== AKUN.h) { AKUN.h = h; try { if (h) localStorage.setItem(LK, h); else localStorage.removeItem(LK); } catch (e) { /* abaikan */ } } } catch (e) { /* ulangi */ }
+  }
+  var iv = setInterval(function () { if (AKUN.ok || tries > 8) { clearInterval(iv); return; } tarik(); }, 3000); setTimeout(tarik, 800);
+  function masker(e) { var p = String(e).split("@"); return p.length === 2 ? p[0].slice(0, 2) + "•••@" + p[1] : String(e).slice(0, 2) + "•••"; }
+  window.akunHtml = function () {
+    var aktif = !!AKUN.h;
+    return '<div class="stack" style="gap:8px"><p class="hint">Nama pengguna login guru boleh memakai <b>alamat email</b>. ' + (aktif ? "Akun login ganti aktif" + (AKUN.mask ? ": <b>" + esc(AKUN.mask) + "</b>" : "") + ". Akun awal tetap bisa dipakai sebagai cadangan." : "Saat ini memakai akun awal bawaan aplikasi.") + '</p>' +
+      '<div class="ms-g"><div class="field"><label class="l" for="akU">Nama pengguna baru (email)</label><input type="email" id="akU" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="nama@email.com"></div>' +
+      '<div class="field"><label class="l" for="akL">Kata sandi saat ini</label><input type="password" id="akL" autocomplete="current-password"></div>' +
+      '<div class="field"><label class="l" for="akB">Kata sandi baru (kosongkan bila tidak diganti)</label><input type="password" id="akB" autocomplete="new-password"></div>' +
+      '<div class="field"><label class="l" for="akB2">Ulangi kata sandi baru</label><input type="password" id="akB2" autocomplete="new-password"></div></div>' +
+      '<div class="row"><button type="button" class="btn" data-ak="simpan"' + (AKUN.busy ? " disabled" : "") + '>Simpan Akun Login</button>' + (aktif ? '<button type="button" class="btn ghost danger" data-ak="reset">Kembali ke akun awal</button>' : "") + '</div>' +
+      '<p class="hint" id="akM" role="status">' + esc(AKUN.msg) + '</p>' +
+      '<p class="hint"><b>Penting:</b> mengganti kata sandi hanya mengubah kunci masuk aplikasi. Kata sandi yang sama juga dipakai server (kunci di skrip Google Apps Script), jadi bila kata sandi diganti, ubah juga kunci di skrip lalu terapkan ulang. Sebelum itu masuklah dengan kata sandi lama.</p></div>';
+  };
+  document.addEventListener("click", async function (e) {
+    var b = e.target.closest && e.target.closest("[data-ak]"); if (!b || !S.teacher) return; e.preventDefault();
+    var say = function (t) { AKUN.msg = t; var m = document.getElementById("akM"); if (m) m.textContent = t; };
+    if (AKUN.busy) return;
+    var v = function (id) { var x = document.getElementById(id); return x ? x.value : ""; };
+    try {
+      if (b.dataset.ak === "reset") {
+        if (!confirm("Kembali memakai akun awal bawaan aplikasi?")) return;
+        AKUN.busy = true; say("Menyimpan…");
+        await withTimeout(S.db.doc("konten/akun").set({ h: "", u: Date.now() }), 25000);
+        AKUN.h = ""; AKUN.mask = ""; try { localStorage.removeItem(LK); localStorage.removeItem(LM); } catch (x) { /* abaikan */ }
+        AKUN.busy = false; say("Dikembalikan ke akun awal."); render(); return;
+      }
+      var uB = v("akU").trim(), lama = v("akL"), baru = v("akB"), baru2 = v("akB2");
+      if (!uB || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(uB)) { say("Isi nama pengguna dengan alamat email yang benar."); return; }
+      if (!lama || !(lama === S.guruKey || await guruCocok(sesNamaGuru || "", lama))) { say("Kata sandi saat ini salah."); return; }
+      if (baru || baru2) { if (baru.length < 8) { say("Kata sandi baru minimal 8 karakter."); return; } if (baru !== baru2) { say("Ulangi kata sandi baru dengan sama persis."); return; }
+        if (!confirm("Kata sandi akan diganti. Server (kunci di skrip Apps Script) belum otomatis ikut berubah. Lanjutkan?")) return; }
+      var pw = baru || lama; AKUN.busy = true; say("Menyimpan…");
+      var h = await akunHash(uB, pw);
+      await withTimeout(S.db.doc("konten/akun").set({ h: h, u: Date.now() }), 25000);
+      AKUN.h = h; AKUN.mask = masker(uB); try { localStorage.setItem(LK, h); localStorage.setItem(LM, AKUN.mask); } catch (x) { /* abaikan */ }
+      AKUN.busy = false; say(baru ? "Tersimpan. Masuk berikutnya memakai email dan kata sandi baru. Ingat: ubah juga kunci di skrip server." : "Tersimpan. Masuk berikutnya bisa memakai email tersebut dengan kata sandi yang sama."); render();
+    } catch (x) { AKUN.busy = false; say("Gagal menyimpan. Periksa internet lalu coba lagi."); }
+  });
 })();
 
 ;(function(){try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}catch(e){}})();
