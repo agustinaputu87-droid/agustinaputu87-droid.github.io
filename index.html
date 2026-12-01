@@ -4872,7 +4872,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.65.1";
+var APP_V = "2.65.2";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -17064,7 +17064,7 @@ var RP = { tasks: [], tOk: false, tBusy: false, tab: "rem", k: "", ed: null, sub
 
   /* ---------------- dokumen pendukung piket (SK, lembar pengesahan, bukti kegiatan) ---------------- */
   var JENIS_DOK = ["Upload SK", "Upload Menyapa Siswa", "Upload Pembiasaan Pagi", "Upload Kordinasi 5K", "Upload Monitoring KBM Simas", "Upload Lainnya"];
-  var DK = { items: [], ok: false, busy: false, jenis: JENIS_DOK[0], up: "", msg: "" };
+  var DK = { items: [], ok: false, busy: false, jenis: JENIS_DOK[0], up: "", msg: "" }; window.__kgDK = DK;
   async function muatDok(paksa) {
     if (DK.busy || (DK.ok && !paksa)) return; DK.busy = true;
     try { var r = await withTimeout(dbA().collection("piketdok").get(), 25000); DK.items = r.docs.map(function (x) { return x.data(); }).filter(function (x) { return x && x.id && x.nama; }); DK.items.sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); }); DK.ok = true; } catch (e) { DK.msg = "Dokumen pendukung belum bisa dimuat."; }
@@ -17094,7 +17094,8 @@ var RP = { tasks: [], tOk: false, tBusy: false, tab: "rem", k: "", ed: null, sub
       var it = DK.items.filter(function (x) { return x.jenis === j; }); if (!it.length) return "";
       return '<div style="margin:4px 0"><small><b>' + esc(j) + "</b></small><div>" + it.map(function (x) { return '<span class="jm-ft">' + (x.url ? '<a target="_blank" rel="noopener noreferrer" href="' + esc(x.url) + '">' + esc(x.nama) + "</a>" : esc(x.nama)) + '<button type="button" data-kga="dokdel" data-m="piket" data-id="' + esc(x.id) + '" aria-label="Hapus">×</button></span>'; }).join("") + "</div></div>";
     }).join("");
-    return '<div class="jm-up" style="display:block;margin:6px 0"><b>Dokumen pendukung (' + DK.items.length + ')</b><small>SK piket, lembar pengesahan, dan bukti kegiatan. Nama berkas dan tanggal unggah tampil di bagian A laporan PDF.</small>' + (per || '<div><small>Belum ada dokumen pendukung.</small></div>') +
+    var sk = DK.items.some(function (x) { return x.jenis === "Upload SK"; }), ringkas = sk ? '<div class="pk-sk"><span class="pk-sk-i">' + ico("doc", 18) + '</span><div><b>SK Pembagian Tugas Piket</b><small>Nama: <b>' + esc(GURU_NAMA) + '</b> &nbsp;·&nbsp; Piket: <b>Hari Selasa</b></small></div></div>' : "";
+    return '<div class="jm-up" style="display:block;margin:6px 0">' + ringkas + '<b>Dokumen pendukung (' + DK.items.length + ')</b><small>SK piket, lembar pengesahan, dan bukti kegiatan. Nama berkas dan tanggal unggah tampil di bagian A laporan PDF.</small>' + (per || '<div><small>Belum ada dokumen pendukung.</small></div>') +
       '<div class="row" style="align-items:flex-end;margin-top:6px"><div class="field" style="min-width:220px"><label class="l">Jenis dokumen</label><select data-kgdokj="1">' + JENIS_DOK.map(function (j) { return "<option" + (j === DK.jenis ? " selected" : "") + ">" + esc(j) + "</option>"; }).join("") + '</select></div><label class="btn ghost small jm-fb">Tambah dokumen<input type="file" accept="image/*,application/pdf" multiple data-kgdok="1" style="position:absolute;opacity:0;width:0;height:0"></label></div>' +
       (DK.up ? '<small id="kgDokUp">' + esc(DK.up) + "</small>" : "") + (DK.msg ? '<p class="jm-msg">' + esc(DK.msg) + "</p>" : "") + "</div>";
   }
@@ -23522,7 +23523,8 @@ var KPV = { st: "muat", d: null, t: 0 };
     ".pw-dm{display:flex;gap:4px;flex-wrap:wrap}.pw-bd{background:#e8f6ee;color:#166534;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:700}" +
     ".pw-add{position:absolute;top:8px;right:8px;width:24px;height:24px;border:0;border-radius:8px;background:#eef2ff;color:#3b4ec8;font-size:17px;line-height:1;cursor:pointer;padding:0}" +
     ".pw-day{min-height:72px}.pw-add{min-height:0!important;height:24px!important}.pw-dl{min-height:0!important;height:26px!important;min-width:0!important;position:absolute;bottom:8px;right:8px;width:26px;height:26px;border:0;border-radius:8px;background:#e8f1ff;color:#2563eb;cursor:pointer;padding:0;display:grid;place-items:center}.pw-dl:hover{background:#2563eb;color:#fff}" +
-    ".pw-its{display:flex;flex-wrap:wrap;gap:6px;padding:8px;align-content:flex-start;min-width:0}" +
+    ".pw-its{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:8px;align-items:flex-start;min-width:0;scrollbar-width:thin}.pw-its>.pw-it{flex:1 0 150px;min-width:150px;max-width:none}.pk-sk{display:flex;align-items:center;gap:10px;padding:8px 12px;margin:0 0 8px;border-radius:12px;background:#eef6ff;border:1px solid #cfe0fb}.pk-sk-i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#2563eb;color:#fff;flex:none}.pk-sk b{display:block;color:#14224d}.pk-sk small b{display:inline}.pk-sk small{color:#475569}" +
+    ".pw-x{}" +
     ".pw-it{position:relative;flex:1 1 170px;max-width:300px;min-width:150px;padding:6px 52px 6px 10px;border-left:4px solid #3b5bdb;border-radius:9px;background:#eef3ff;display:grid;gap:2px;min-height:46px}" +
     ".pw-tt{font-weight:700;font-size:13px;color:#1e2a6b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
     ".pw-mt{display:flex;gap:6px;align-items:center;font-size:12px;color:#64748b;white-space:nowrap}.pw-jm{font-family:ui-monospace,monospace}.pw-mt b{color:#1e293b}.pw-bk{background:#e0e7ff;color:#4338ca;border-radius:6px;padding:0 6px;font-weight:700;font-size:11px}" +
