@@ -4872,7 +4872,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.66.2";
+var APP_V = "2.66.3";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -14240,16 +14240,17 @@ window.DKX_IMG = {"sbflower": IMGU("img/572030562e.webp"), "sbornL": IMGU("img/f
       '<div class="jm-km"><b>' + esc(it.materi || "-") + "</b>" + (it.kegiatan ? "<p>" + esc(it.kegiatan) + "</p>" : "") + (it.catatan ? "<p><i>Catatan:</i> " + esc(it.catatan) + "</p>" : "") + (it.lanjut ? "<p><i>Tindak lanjut:</i> " + esc(it.lanjut) + "</p>" : "") + "</div>" + lampiran(it) + '<div class="jm-auto" data-id="' + esc(it.id) + '" data-tgl="' + esc(it.tgl) + '"><span class="hint">Memuat absensi dan penilaian otomatis…</span></div>' +
       '<div class="jm-ka"><button type="button" class="btn ghost small" data-jm="ubah" data-id="' + esc(it.id) + '">Ubah</button>' + (adaAgd(it.mode) ? "" : '<button type="button" class="btn ghost small" data-jm="mode" data-id="' + esc(it.id) + '">Jadikan ' + (it.mode === "daring" ? "Luring" : "Daring") + "</button>") + (tot ? '<button type="button" class="btn ghost small" data-jm="akhiri" data-id="' + esc(it.id) + '">Akhiri sekarang</button>' : "") + '<button type="button" class="btn ghost small danger" data-jm="hapus" data-id="' + esc(it.id) + '">Hapus</button></div></div>';
   }
-  function jmStrip(list) {
+  function jmStrip(list, sw) {
     var g = {}, ord = []; list.forEach(function (x) { if (!g[x.tgl]) { g[x.tgl] = []; ord.push(x.tgl); } g[x.tgl].push(x); });
     function mn(v) { var p = String(v || "").split(":"); return p.length > 1 && p[0] !== "" ? (+p[0]) * 60 + (+p[1]) : null; }
-    return '<div class="pw-list">' + ord.map(function (t) {
+    var rows = ord.map(function (t) {
       var it = g[t].slice().sort(function (a, b) { return String(a.mulai || "").localeCompare(String(b.mulai || "")); }), pj = tglId(t).split(" ");
-      return '<section class="pw-row"><div class="pw-day"><div class="pw-dn"><b>' + esc(hariNama(t)) + "</b><span>" + esc(pj[0]) + " " + esc((pj[1] || "").slice(0, 3)) + '</span></div><div class="pw-dm"><span class="pw-bd">' + it.length + ' jurnal</span></div></div><div class="pw-its">' + it.map(function (x) {
+      return '<section class="pw-row"><div class="pw-day"><div class="pw-dn"><b>' + esc(hariNama(t)) + "</b><span>" + esc(pj[0]) + " " + esc((pj[1] || "").slice(0, 3)) + '</span></div><div class="pw-dm"><span class="pw-bd">' + it.length + ' jurnal</span></div><button type="button" class="pw-dl" data-jmx="satu" data-kind="pdf" data-tgl="' + esc(t) + '" data-kelas="" data-jid="" title="Unduh laporan jurnal tanggal ini (PDF)" aria-label="Unduh laporan jurnal tanggal ini">' + ico("down", 15) + '</button></div><div class="pw-its">' + it.map(function (x) {
         var s = status(x), tot = s[0] === "Berlangsung" && x.tgl === hariIni(), a = mn(x.mulai), c = mn(x.selesai), du = a != null && c != null && c > a ? (c - a) + "m" : "", md = x.mode === "daring" ? "Daring" : AGD[x.mode] ? AGD[x.mode] : "Luring", id = esc(x.id);
-        return '<article class="pw-it pw-w" title="' + esc(x.materi || "") + '"><div class="pw-tt">Kelas ' + esc(x.kelas) + (x.materi ? " · " + esc(x.materi) : "") + '</div><div class="pw-mt"><span class="pw-jm">' + esc(x.mulai || "–") + "</span>" + (du ? "<b>" + du + "</b>" : "") + (x.jamke ? "<span>JP " + esc(x.jamke) + "</span>" : "") + '<span class="pw-bk">' + esc(md) + '</span><span class="pw-st" style="background:' + s[1] + ";color:" + s[2] + '">' + esc(s[0]) + '</span></div><div class="pw-ac"><button type="button" data-jmx="satu" data-kind="pdf" data-tgl="' + esc(x.tgl) + '" data-kelas="' + esc(x.kelas) + '" data-jid="' + id + '" title="Unduh laporan (PDF)" aria-label="Unduh laporan">⤓</button><button type="button" data-jm="ubah" data-id="' + id + '" title="Ubah" aria-label="Ubah">✎</button>' + (adaAgd(x.mode) ? "" : '<button type="button" data-jm="mode" data-id="' + id + '" title="Jadikan ' + (x.mode === "daring" ? "Luring" : "Daring") + '" aria-label="Ganti mode">⇄</button>') + (tot ? '<button type="button" data-jm="akhiri" data-id="' + id + '" title="Akhiri sekarang" aria-label="Akhiri">■</button>' : "") + '<button type="button" class="pw-del" data-jm="hapus" data-id="' + id + '" title="Hapus" aria-label="Hapus">✕</button></div></article>';
+        return '<article class="pw-it pw-w" title="' + esc(x.materi || "") + '"><div class="pw-tt">Kelas ' + esc(x.kelas) + (x.materi ? " · " + esc(x.materi) : "") + '</div><div class="pw-mt"><span class="pw-jm">' + esc(x.mulai || "–") + "</span>" + (du ? "<b>" + du + "</b>" : "") + (x.jamke ? "<span>JP " + esc(x.jamke) + "</span>" : "") + '<span class="pw-bk">' + esc(md) + '</span><span class="pw-st" style="background:' + s[1] + ";color:" + s[2] + '">' + esc(s[0]) + '</span></div><div class="pw-ac"><button type="button" data-jm="ubah" data-id="' + id + '" title="Ubah" aria-label="Ubah">✎</button>' + (adaAgd(x.mode) ? "" : '<button type="button" data-jm="mode" data-id="' + id + '" title="Jadikan ' + (x.mode === "daring" ? "Luring" : "Daring") + '" aria-label="Ganti mode">⇄</button>') + (tot ? '<button type="button" data-jm="akhiri" data-id="' + id + '" title="Akhiri sekarang" aria-label="Akhiri">■</button>' : "") + '<button type="button" class="pw-del" data-jm="hapus" data-id="' + id + '" title="Hapus" aria-label="Hapus">✕</button></div></article>';
       }).join("") + "</div></section>";
-    }).join("") + "</div>";
+    });
+    return sw && window.swWrap ? window.swWrap("jurnal", rows, ord) : '<div class="pw-list">' + rows.join("") + "</div>";
   }
   function jdList(tgl) {   /* kelas yang diajar pada tanggal itu, menurut jadwal mengajar */
     try {
@@ -14330,7 +14331,7 @@ window.DKX_IMG = {"sbflower": IMGU("img/572030562e.webp"), "sbornL": IMGU("img/f
     if (JM.open) o += formHtml();
     o += hi.length ? jmStrip(hi) : (JM.open ? "" : '<div class="jm-kosong">Belum ada jurnal untuk hari ini. Tekan <b>Tulis Jurnal</b>, pilih kelas, lalu tentukan pembelajaran <b>Luring</b> atau <b>Daring</b>.</div>');
     o += '<div class="jm-top" style="margin-top:18px"><div><b>Riwayat jurnal</b></div><select data-jm="fil" aria-label="Filter kelas"><option value="">Semua kelas</option>' + KELAS.map(function (k) { return "<option" + (JM.fk === k ? " selected" : "") + ">" + esc(k) + "</option>"; }).join("") + "</select></div>";
-    o += urut.length ? jmStrip(lain.slice(0, 80)) : '<p class="hint">Belum ada riwayat.</p>';
+    o += urut.length ? jmStrip(lain.slice(0, 80), true) : '<p class="hint">Belum ada riwayat.</p>';
     return o;
   }
   window.__jmUji = function (items) { JM.items = items; JM.ok = true; JM.busy = false; return isiJurnal(); };
@@ -17816,9 +17817,9 @@ var RP = { tasks: [], tOk: false, tBusy: false, tab: "rem", k: "", ed: null, sub
     } catch (e) { s.msg = aiPesanGalat(e); }
     s.aiBusy = false; render();
   }
-  var SWI = {};
+  var SWI = {}; window.swWrap = function (m, r, o) { return swWrap(m, r, o); };
   function swWrap(m, rows, ord) {
-    if (m !== "piket" && m !== "bimbingan") return '<div class="pw-list">' + rows.join("") + "</div>";
+    if (m !== "piket" && m !== "bimbingan" && m !== "jurnal") return '<div class="pw-list">' + rows.join("") + "</div>";
     var n = rows.length, i = Math.max(0, Math.min(SWI[m] || 0, n - 1));
     SWI[m] = i;
     setTimeout(function () { var e = document.querySelector('[data-swm="' + m + '"] .sw-l'); if (e) e.scrollLeft = i * e.clientWidth; }, 0);
@@ -23728,6 +23729,13 @@ var KPV = { st: "muat", d: null, t: 0 };
     ".sx textarea{min-height:0!important;font-size:13.5px}.sx .hint,.sx .sr-item{font-size:12.5px}.sx .btn{min-height:0!important;padding:6px 12px!important;font-size:13px!important}" +
     ".sx h1{font-size:20px!important;margin:0 0 2px}.sx .lead{font-size:13px!important;margin:0}.sx .stack{gap:8px}" +
     "@media(max-width:640px){.sx .panel,.sx .pnl{grid-template-columns:1fr}.sx .panel>:first-child,.sx .pnl>:first-child{grid-row:auto;border-right:0;border-bottom:1px solid #e3e8f4}.sx .panel>:not(:first-child),.sx .pnl>:not(:first-child){grid-column:1}}";
+  document.head.appendChild(st);
+})();
+
+/* ===== v2.66.3: Jurnal Mengajar minimalis ===== */
+(function () {
+  var st = document.createElement("style"); st.id = "jmmin-css";
+  st.textContent = "#jmBody .pw-w{padding:5px 78px 5px 9px!important;flex:1 0 190px!important;max-width:none!important;min-height:0!important}#jmBody .pw-w .pw-tt{font-size:12.5px}#jmBody .pw-w .pw-mt{flex-wrap:nowrap!important;overflow:hidden;font-size:11px;gap:5px}#jmBody .pw-w .pw-bk,#jmBody .pw-w .pw-st{font-size:10px;padding:0 5px}#jmBody .pw-day{min-height:64px;padding-right:40px}#jmBody .pw-dn b{font-size:14px}#jmBody .jm-top{margin:0 0 6px!important}#jmBody .jm-top b{font-size:14px}#jmBody .jm-top small{font-size:12px}#jmBody .jm-top .btn{min-height:0!important;padding:7px 14px!important;font-size:13px!important}#jmBody .jm-top select{min-height:0!important;padding:6px 10px!important;font-size:13px}#jmBody .jm-kosong{padding:10px 14px!important;font-size:12.5px;margin:0 0 6px}#jmBody .sw-b{width:32px;height:32px}#jmBody .sw-t{font-size:14px}";
   document.head.appendChild(st);
 })();
 
