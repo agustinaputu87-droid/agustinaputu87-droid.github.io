@@ -4872,7 +4872,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.67.0";
+var APP_V = "2.67.1";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -15263,6 +15263,9 @@ function mdKosongMsg() {
   var cache = {};
   async function dataBerkas(id) {
     if (cache[id]) return cache[id];
+    var dm = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{10,})/.exec(String(id));
+    if (dm) return "https://drive.google.com/thumbnail?id=" + dm[1] + "&sz=w1200";
+    if (/^https?:\/\//i.test(String(id))) return String(id);
     var u = syncUrl(); if (!u) throw new Error("offline");
     cache[id] = (async function () {
       var s = 0, n = 1, mt = "image/png", b64 = "";
@@ -15270,6 +15273,8 @@ function mdKosongMsg() {
         var q = { a: "dl", id: id, i: i }; if (s) q.s = s;
         var j = await syncCall(u, q, 60000); s = j.s; n = j.n && j.per ? Math.ceil(j.n / j.per) : 1; mt = j.mt || mt; b64 += j.d || "";
       }
+      if (!b64) throw new Error("kosong");
+      if (!/^image\//i.test(mt)) { mt = /^\/9j\//.test(b64) ? "image/jpeg" : /^iVBOR/.test(b64) ? "image/png" : /^R0lGOD/.test(b64) ? "image/gif" : /^UklGR/.test(b64) ? "image/webp" : /^Qk/.test(b64) ? "image/bmp" : "image/png"; }
       return "data:" + mt + ";base64," + b64;
     })();
     cache[id].catch(function () { delete cache[id]; });
@@ -15279,7 +15284,10 @@ function mdKosongMsg() {
   function pindai() {
     document.querySelectorAll("img[data-bk]:not([data-ld])").forEach(function (im) {
       im.setAttribute("data-ld", "1");
-      dataBerkas(im.getAttribute("data-bk")).then(function (src) { im.src = src; }, function () { im.removeAttribute("data-ld"); im.alt = "Gambar belum bisa dimuat (periksa internet)"; });
+      dataBerkas(im.getAttribute("data-bk")).then(function (src) {
+        im.onerror = function () { im.onerror = null; im.setAttribute("data-ld", "x"); delete cache[im.getAttribute("data-bk")]; im.alt = "Gambar tidak bisa ditampilkan. Hapus lalu unggah ulang."; im.title = "Berkas gambar rusak atau kosong di server"; im.removeAttribute("src"); };
+        im.src = src;
+      }, function (e) { im.removeAttribute("data-ld"); im.alt = "Gambar belum bisa dimuat (periksa internet)"; im.title = String((e && e.message) || e || ""); });
     });
   }
   new MutationObserver(function () { clearTimeout(timer); timer = setTimeout(pindai, 250); }).observe(document.body, { childList: true, subtree: true });
