@@ -2107,7 +2107,9 @@ document.addEventListener("submit", async (e) => {
   if (Date.now() < guruKunci) { say("Terlalu banyak percobaan. Tunggu " + Math.ceil((guruKunci - Date.now()) / 1000) + " detik."); return; }
   const ok = await guruCocok($("#inGU").value, $("#inGP").value);
   if (!ok) { guruGagal++; if (guruGagal >= 5) { guruKunci = Date.now() + 30000; guruGagal = 0; } say("Nama pengguna atau kata sandi salah."); return; }
-  guruGagal = 0; S.guruErr = ""; S.teacher = true; S.guruPw = true; S.guruKey = $("#inGP").value; mulaiServer();
+  guruGagal = 0; S.guruErr = ""; S.teacher = true; S.guruPw = true; S.guruKey = $("#inGP").value; S.guruPass = S.guruKey;
+  try { if (window.akunKunci) { const kk = await window.akunKunci(S.guruPass); if (kk) S.guruKey = kk; } } catch (x) { /* pakai kata sandi */ }
+  mulaiServer();
   if (S.db && !S.rekapListen) { S.rekapListen = true; try { S.db.collection("hasil").onSnapshot((snap) => { S.rows = snap.docs.map((d) => d.data()); if (S.view === "rekap") render(); }, () => {}); } catch (x) { /* tanpa rekap langsung */ } }
   setView("guruhome");
 });
@@ -4872,7 +4874,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.67.3";
+var APP_V = "2.68.0";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -9754,7 +9756,7 @@ document.addEventListener("submit", function (e) { if (e.target && e.target.id =
 function sesSimpan() {
   if (sesPulih) return;
   try {
-    if (S.teacher && S.guruPw && S.guruKey && sesNamaGuru) localStorage.setItem(SES_KEY, JSON.stringify({ r: "g", u: sesNamaGuru, p: S.guruKey }));
+    if (S.teacher && S.guruPw && S.guruKey && sesNamaGuru) localStorage.setItem(SES_KEY, JSON.stringify({ r: "g", u: sesNamaGuru, p: S.guruPass || S.guruKey }));
     else if (!S.teacher && S.nama && S.kelas && S.view && S.view !== "login") localStorage.setItem(SES_KEY, JSON.stringify({ r: "s", n: S.nama, k: S.kelas, d: new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) }));
   } catch (e) { /* abaikan */ }
 }
@@ -23757,10 +23759,20 @@ var KPV = { st: "muat", d: null, t: 0 };
 })();
 
 /* ===== v2.67.0: Akun login guru (nama pengguna boleh email) di Master Data ===== */
-var AKUN = { h: "", ok: false, msg: "", busy: false, mask: "" };
+var AKUN = { h: "", ks: null, ok: false, msg: "", busy: false, mask: "" };
 (function () {
-  var LK = "pandita_akun_h", LM = "pandita_akun_m";
-  try { AKUN.h = localStorage.getItem(LK) || ""; AKUN.mask = localStorage.getItem(LM) || ""; } catch (e) { /* abaikan */ }
+  var LK = "pandita_akun_h", LM = "pandita_akun_m", LS2 = "pandita_akun_k";
+  try { AKUN.h = localStorage.getItem(LK) || ""; AKUN.mask = localStorage.getItem(LM) || ""; AKUN.ks = JSON.parse(localStorage.getItem(LS2) || "null"); } catch (e) { /* abaikan */ }
+  function b64(u8) { var t = ""; for (var i = 0; i < u8.length; i++) t += String.fromCharCode(u8[i]); return btoa(t); }
+  function ub64(t) { var r = atob(t), u = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) u[i] = r.charCodeAt(i); return u; }
+  async function kdf(pw, salt) { var m = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]); return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: 150000, hash: "SHA-256" }, m, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]); }
+  async function sandi(kunci, pw) { var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)); var k = await kdf(pw, salt); var c = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, k, new TextEncoder().encode(kunci)); return { s: b64(salt), i: b64(iv), c: b64(new Uint8Array(c)) }; }
+  async function buka(ks, pw) { try { var k = await kdf(pw, ub64(ks.s)); var d = await crypto.subtle.decrypt({ name: "AES-GCM", iv: ub64(ks.i) }, k, ub64(ks.c)); return new TextDecoder().decode(d); } catch (e) { return ""; } }
+  window.akunKunci = async function (pw) {
+    if (!AKUN.ks && !AKUN.ok) { try { await tarik(); } catch (e) { /* abaikan */ } }
+    if (!AKUN.ks || !AKUN.ks.c) return "";
+    return await buka(AKUN.ks, pw);
+  };
   async function akunHash(u, p) {
     var s = SALT + "|guru|" + String(u).trim().toLowerCase() + "|" + p;
     try { if (window.crypto && crypto.subtle && window.TextEncoder) { var d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return Array.from(new Uint8Array(d)).map(function (x) { return x.toString(16).padStart(2, "0"); }).join(""); } } catch (e) { /* cadangan */ }
@@ -23775,7 +23787,7 @@ var AKUN = { h: "", ok: false, msg: "", busy: false, mask: "" };
   var tries = 0;
   async function tarik() {
     if (AKUN.ok || tries > 8) return; tries++;
-    try { var u = syncUrl(); if (!u) return; var j = await syncCall(u, { a: "get", p: "konten/akun" }, 12000), d = j && j.d; AKUN.ok = true; var h = d && typeof d.h === "string" ? d.h : ""; if (h !== AKUN.h) { AKUN.h = h; try { if (h) localStorage.setItem(LK, h); else localStorage.removeItem(LK); } catch (e) { /* abaikan */ } } } catch (e) { /* ulangi */ }
+    try { var u = syncUrl(); if (!u) return; var j = await syncCall(u, { a: "get", p: "konten/akun" }, 12000), d = j && j.d; AKUN.ok = true; var ks0 = d && d.ks && d.ks.c ? d.ks : null; AKUN.ks = ks0; try { if (ks0) localStorage.setItem(LS2, JSON.stringify(ks0)); else localStorage.removeItem(LS2); } catch (e) { /* abaikan */ } var h = d && typeof d.h === "string" ? d.h : ""; if (h !== AKUN.h) { AKUN.h = h; try { if (h) localStorage.setItem(LK, h); else localStorage.removeItem(LK); } catch (e) { /* abaikan */ } } } catch (e) { /* ulangi */ }
   }
   var iv = setInterval(function () { if (AKUN.ok || tries > 8) { clearInterval(iv); return; } tarik(); }, 3000); setTimeout(tarik, 800);
   function masker(e) { var p = String(e).split("@"); return p.length === 2 ? p[0].slice(0, 2) + "•••@" + p[1] : String(e).slice(0, 2) + "•••"; }
@@ -23785,10 +23797,11 @@ var AKUN = { h: "", ok: false, msg: "", busy: false, mask: "" };
       '<div class="ms-g"><div class="field"><label class="l" for="akU">Nama pengguna baru (email)</label><input type="email" id="akU" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="nama@email.com"></div>' +
       '<div class="field"><label class="l" for="akL">Kata sandi saat ini</label><input type="password" id="akL" autocomplete="current-password"></div>' +
       '<div class="field"><label class="l" for="akB">Kata sandi baru (kosongkan bila tidak diganti)</label><input type="password" id="akB" autocomplete="new-password"></div>' +
-      '<div class="field"><label class="l" for="akB2">Ulangi kata sandi baru</label><input type="password" id="akB2" autocomplete="new-password"></div></div>' +
+      '<div class="field"><label class="l" for="akB2">Ulangi kata sandi baru</label><input type="password" id="akB2" autocomplete="new-password"></div>' +
+      '<div class="field"><label class="l" for="akK">Kunci server (isi hanya bila unggah foto/simpan ditolak)</label><input type="password" id="akK" autocomplete="off" placeholder="KUNCI di skrip Apps Script / kata sandi awal"></div></div>' +
       '<div class="row"><button type="button" class="btn" data-ak="simpan"' + (AKUN.busy ? " disabled" : "") + '>Simpan Akun Login</button>' + (aktif ? '<button type="button" class="btn ghost danger" data-ak="reset">Kembali ke akun awal</button>' : "") + '</div>' +
       '<p class="hint" id="akM" role="status">' + esc(AKUN.msg) + '</p>' +
-      '<p class="hint"><b>Penting:</b> mengganti kata sandi hanya mengubah kunci masuk aplikasi. Kata sandi yang sama juga dipakai server (kunci di skrip Google Apps Script), jadi bila kata sandi diganti, ubah juga kunci di skrip lalu terapkan ulang. Sebelum itu masuklah dengan kata sandi lama.</p></div>';
+      '<p class="hint">Kata sandi login boleh diganti tanpa mengubah skrip server. Kunci server disimpan terenkripsi dengan kata sandi login Anda. Bila unggah foto ditolak (izin), isi kolom Kunci server dengan KUNCI di skrip (kata sandi awal), lalu simpan.</p></div>';
   };
   document.addEventListener("click", async function (e) {
     var b = e.target.closest && e.target.closest("[data-ak]"); if (!b || !S.teacher) return; e.preventDefault();
@@ -23800,19 +23813,23 @@ var AKUN = { h: "", ok: false, msg: "", busy: false, mask: "" };
         if (!confirm("Kembali memakai akun awal bawaan aplikasi?")) return;
         AKUN.busy = true; say("Menyimpan…");
         await withTimeout(S.db.doc("konten/akun").set({ h: "", u: Date.now() }), 25000);
-        AKUN.h = ""; AKUN.mask = ""; try { localStorage.removeItem(LK); localStorage.removeItem(LM); } catch (x) { /* abaikan */ }
+        AKUN.h = ""; AKUN.ks = null; AKUN.mask = ""; try { localStorage.removeItem(LS2); } catch (x) { /* abaikan */ } try { localStorage.removeItem(LK); localStorage.removeItem(LM); } catch (x) { /* abaikan */ }
         AKUN.busy = false; say("Dikembalikan ke akun awal."); render(); return;
       }
       var uB = v("akU").trim(), lama = v("akL"), baru = v("akB"), baru2 = v("akB2");
       if (!uB || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(uB)) { say("Isi nama pengguna dengan alamat email yang benar."); return; }
-      if (!lama || !(lama === S.guruKey || await guruCocok(sesNamaGuru || "", lama))) { say("Kata sandi saat ini salah."); return; }
+      if (!lama || !(lama === S.guruPass || lama === S.guruKey || await guruCocok(sesNamaGuru || "", lama))) { say("Kata sandi saat ini salah."); return; }
       if (baru || baru2) { if (baru.length < 8) { say("Kata sandi baru minimal 8 karakter."); return; } if (baru !== baru2) { say("Ulangi kata sandi baru dengan sama persis."); return; }
-        if (!confirm("Kata sandi akan diganti. Server (kunci di skrip Apps Script) belum otomatis ikut berubah. Lanjutkan?")) return; }
-      var pw = baru || lama; AKUN.busy = true; say("Menyimpan…");
-      var h = await akunHash(uB, pw);
-      await withTimeout(S.db.doc("konten/akun").set({ h: h, u: Date.now() }), 25000);
-      AKUN.h = h; AKUN.mask = masker(uB); try { localStorage.setItem(LK, h); localStorage.setItem(LM, AKUN.mask); } catch (x) { /* abaikan */ }
-      AKUN.busy = false; say(baru ? "Tersimpan. Masuk berikutnya memakai email dan kata sandi baru. Ingat: ubah juga kunci di skrip server." : "Tersimpan. Masuk berikutnya bisa memakai email tersebut dengan kata sandi yang sama."); render();
+      }
+      var pw = baru || lama, sk = v("akK") || S.guruKey; AKUN.busy = true; say("Memeriksa kunci server…");
+      var kLama = S.guruKey; S.guruKey = sk;
+      try { await syncCall(syncUrl(), { a: "list", c: "hasil" }, 15000); } catch (x0) { S.guruKey = kLama; AKUN.busy = false; say("Kunci server ditolak. Isi kolom Kunci server dengan KUNCI yang tertulis di skrip Apps Script (kata sandi awal)."); return; }
+      say("Menyimpan…");
+      var h = await akunHash(uB, pw), ks = await sandi(sk, pw);
+      await withTimeout(S.db.doc("konten/akun").set({ h: h, ks: ks, u: Date.now() }), 25000);
+      S.guruPass = pw; S.guruKey = sk; AKUN.ks = ks;
+      AKUN.h = h; AKUN.mask = masker(uB); try { localStorage.setItem(LK, h); localStorage.setItem(LM, AKUN.mask); localStorage.setItem(LS2, JSON.stringify(ks)); } catch (x) { /* abaikan */ }
+      AKUN.busy = false; say(baru ? "Tersimpan. Masuk berikutnya memakai email dan kata sandi baru; server tetap tersambung." : "Tersimpan. Server tersambung. Masuk berikutnya bisa memakai email tersebut."); render();
     } catch (x) { AKUN.busy = false; say("Gagal menyimpan. Periksa internet lalu coba lagi."); }
   });
 })();
