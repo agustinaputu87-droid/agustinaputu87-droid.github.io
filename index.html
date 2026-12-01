@@ -4872,7 +4872,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.67.1";
+var APP_V = "2.67.2";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -14170,6 +14170,7 @@ window.DKX_IMG = {"sbflower": IMGU("img/572030562e.webp"), "sbornL": IMGU("img/f
     var u = ""; try { u = syncUrl(); } catch (e) { u = ""; } if (!u) throw new Error("Server belum tersambung.");
     var b64 = await kompres(file), nm = jenis + "-" + tgl + "-" + rand4() + ".jpg";
     var r = await syncCall(u, { a: "drv", nama: nm, mime: "image/jpeg", b64: b64, sub: tgl }, 180000);
+    try { if (r && r.id) { window.__PV = window.__PV || {}; window.__PV[r.id] = "data:image/jpeg;base64," + b64; } } catch (e) { /* abaikan */ }
     return { id: r.id, url: r.url, nama: r.nama || nm };
   }
   /* data otomatis: absensi siswa + penilaian (evaluasi / tugas) pada tanggal jurnal */
@@ -14303,7 +14304,7 @@ window.DKX_IMG = {"sbflower": IMGU("img/572030562e.webp"), "sbornL": IMGU("img/f
     var chips = KELAS.map(function (k) { return '<label class="jm-ch' + (f.kelas.indexOf(k) >= 0 ? " on" : "") + '"><input type="checkbox" data-jm="fk" value="' + esc(k) + '"' + (f.kelas.indexOf(k) >= 0 ? " checked" : "") + (f.id ? " disabled" : "") + ">" + esc(k) + "</label>"; }).join("");
     var d1 = (function (x) { var p = String(x || "").split(":"); return p.length > 1 && p[0] !== "" ? (+p[0]) * 60 + (+p[1]) : null; }), da = d1(f.mulai), db = d1(f.selesai), dur = da != null && db != null && db > da ? (db - da) + " menit" : "";
     return '<div class="jm-ov" data-jm="batal"></div><div class="jm-form jm-modal2" id="jmForm" role="dialog" aria-modal="true"><div class="jm-mh"><h3>' + (f.id ? "Ubah Jurnal" : "Jurnal Mengajar Baru") + '</h3><button type="button" class="jm-x" data-jm="batal" aria-label="Tutup">×</button></div><div class="jm-mb">' +
-      '<div class="jm-up"><div class="jm-upk"><b>Foto dokumentasi mengajar</b><small>Maks. 6 foto, disimpan di Google Drive dan ikut di laporan PDF.</small></div><div class="jm-fotos">' + (f.foto || []).map(function (x, i) { return '<span class="jm-ft"><a target="_blank" rel="noopener noreferrer" href="' + esc(x.url) + '" title="Foto ' + (i + 1) + '">' + (x.id ? '<img loading="lazy" alt="Foto ' + (i + 1) + '" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(x.id) + '&sz=w240" onerror="this.remove()">' : "") + '<em>Foto ' + (i + 1) + '</em></a><button type="button" data-jm="hfoto" data-i="' + i + '" aria-label="Hapus foto ' + (i + 1) + '">×</button></span>'; }).join("") + '<label class="jm-fb2">+ Ambil / pilih foto<input type="file" accept="image/*" multiple data-jm="foto" hidden></label></div>' +
+      '<div class="jm-up"><div class="jm-upk"><b>Foto dokumentasi mengajar</b><small>Maks. 6 foto, disimpan di Google Drive dan ikut di laporan PDF.</small></div><div class="jm-fotos">' + (f.foto || []).map(function (x, i) { return '<span class="jm-ft"><a target="_blank" rel="noopener noreferrer" href="' + esc(x.url) + '" title="Foto ' + (i + 1) + '">' + (x.id ? '<img loading="lazy" alt="Foto ' + (i + 1) + '" src="' + (window.__PV && window.__PV[x.id] ? window.__PV[x.id] : "https://drive.google.com/thumbnail?id=" + encodeURIComponent(x.id) + "&sz=w240") + '" onerror="this.remove()">' : "") + '<em>Foto ' + (i + 1) + '</em></a><button type="button" data-jm="hfoto" data-i="' + i + '" aria-label="Hapus foto ' + (i + 1) + '">×</button></span>'; }).join("") + '<label class="jm-fb2">+ Ambil / pilih foto<input type="file" accept="image/*" multiple data-jm="foto" hidden></label></div>' +
         '<div class="jm-sf"><span>🤳 Selfie guru' + (f.selfie ? ' · <a target="_blank" rel="noopener noreferrer" href="' + esc(f.selfie.url) + '">✓ ' + esc(f.selfie.nama) + "</a>" : "") + '</span><label class="jm-sfb">' + (f.selfie ? "Ganti" : "Ambil selfie") + '<input type="file" accept="image/*" capture="user" data-jm="selfie" hidden></label></div></div>' +
 
       '<div class="jm-r"><div class="field"><label class="l" for="jmTgl">Tanggal</label><input type="date" id="jmTgl" data-jm="f" data-k="tgl" value="' + esc(f.tgl) + '"' + (f.id ? " disabled" : "") + '></div>' +
@@ -17068,6 +17069,7 @@ var RP = { tasks: [], tOk: false, tBusy: false, tab: "rem", k: "", ed: null, sub
     var b64 = await kompres(file), nm = m + "-" + tgl + "-" + rand4() + ".jpg";
     var r = await syncCall(u, { a: "drv", nama: nm, mime: "image/jpeg", b64: b64, sub: m + "-" + tgl }, 180000);
     if (!r || !r.ok) throw new Error("Foto gagal disimpan ke Google Drive. Pastikan Code.gs terbaru sudah dipasang dan izin Drive sudah diberikan.");
+    try { if (r.id) { window.__PV = window.__PV || {}; window.__PV[r.id] = "data:image/jpeg;base64," + b64; } } catch (e) { /* abaikan */ }
     return { id: r.id, url: r.url, nama: r.nama || nm };
   }
 
@@ -17798,7 +17800,7 @@ var RP = { tasks: [], tOk: false, tBusy: false, tab: "rem", k: "", ed: null, sub
   }
   function formHtml(m) {
     var s = ST[m], f = s.f, c = M[m];
-    var up = '<div class="jm-up"><div class="jm-upk"><b>Foto bukti kegiatan</b><small>Maks. 5 foto, disimpan di Google Drive dan ikut di laporan PDF.</small></div><div class="jm-fotos">' + (f.foto || []).map(function (x, i) { return '<span class="jm-ft"><a target="_blank" rel="noopener noreferrer" href="' + esc(x.url) + '" title="Foto ' + (i + 1) + '">' + (x.id ? '<img loading="lazy" alt="Foto ' + (i + 1) + '" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(x.id) + '&sz=w240" onerror="this.remove()">' : "") + '<em>Foto ' + (i + 1) + '</em></a><button type="button" data-kga="fotodel" data-m="' + m + '" data-i="' + i + '" aria-label="Hapus foto">×</button></span>'; }).join("") + '<label class="jm-fb2">+ Ambil / pilih foto<input type="file" accept="image/*" multiple data-kgfoto="' + m + '" style="position:absolute;opacity:0;width:0;height:0"></label></div>' + (s.up ? '<small id="kgUp">' + esc(s.up) + "</small>" : "") + "</div>";
+    var up = '<div class="jm-up"><div class="jm-upk"><b>Foto bukti kegiatan</b><small>Maks. 5 foto, disimpan di Google Drive dan ikut di laporan PDF.</small></div><div class="jm-fotos">' + (f.foto || []).map(function (x, i) { return '<span class="jm-ft"><a target="_blank" rel="noopener noreferrer" href="' + esc(x.url) + '" title="Foto ' + (i + 1) + '">' + (x.id ? '<img loading="lazy" alt="Foto ' + (i + 1) + '" src="' + (window.__PV && window.__PV[x.id] ? window.__PV[x.id] : "https://drive.google.com/thumbnail?id=" + encodeURIComponent(x.id) + "&sz=w240") + '" onerror="this.remove()">' : "") + '<em>Foto ' + (i + 1) + '</em></a><button type="button" data-kga="fotodel" data-m="' + m + '" data-i="' + i + '" aria-label="Hapus foto">×</button></span>'; }).join("") + '<label class="jm-fb2">+ Ambil / pilih foto<input type="file" accept="image/*" multiple data-kgfoto="' + m + '" style="position:absolute;opacity:0;width:0;height:0"></label></div>' + (s.up ? '<small id="kgUp">' + esc(s.up) + "</small>" : "") + (s.upErr ? '<small class="jm-msg" role="alert" style="color:#b91c1c;display:block;margin-top:6px">' + esc(s.upErr) + "</small>" : "") + "</div>";
     function mnt(x) { var p = String(x || "").split(":"); return p.length > 1 && p[0] !== "" ? (+p[0]) * 60 + (+p[1]) : null; }
     var d1 = mnt(f.mulai), d2 = mnt(f.selesai), dur = d1 != null && d2 != null && d2 > d1 ? (d2 - d1) + " menit" : "";
     var hasW = c.f.some(function (fd) { return fd.k === "mulai"; });
@@ -17998,10 +18000,10 @@ var RP = { tasks: [], tOk: false, tBusy: false, tab: "rem", k: "", ed: null, sub
     if (t.dataset.kgbin) { GW.add[t.dataset.kgbin] = t.value; if (t.dataset.kgbin === "kelas") { GW.add.nama = ""; render(); } return; }
     if (t.dataset.kgr) { ST[t.dataset.m][t.dataset.kgr] = t.value; return; }
     if (t.dataset.kgfoto) {
-      var m = t.dataset.kgfoto, s = ST[m], files = Array.prototype.slice.call(t.files || []); t.value = ""; if (!files.length || !s.f) return;
+      var m = t.dataset.kgfoto, s = ST[m], files = Array.prototype.slice.call(t.files || []); t.value = ""; if (!files.length || !s.f) return; s.upErr = "";
       for (var i = 0; i < files.length; i++) {
         s.up = "Mengunggah foto " + (i + 1) + " dari " + files.length + " ke Google Drive…"; var el = document.getElementById("kgUp"); if (el) el.textContent = s.up; else render();
-        try { var r = await unggah(m, files[i], s.f.tgl || hariIni()); s.f.foto = (s.f.foto || []).concat([r]); } catch (er) { s.msg = String((er && er.message) || "Foto gagal diunggah."); break; }
+        try { var r = await unggah(m, files[i], s.f.tgl || hariIni()); s.f.foto = (s.f.foto || []).concat([r]); } catch (er) { s.upErr = "Foto " + (i + 1) + " gagal: " + String((er && er.message) || "tidak bisa diunggah."); s.msg = ""; break; }
       }
       s.up = ""; render();
       if (M[m].ai && (s.f.foto || []).length) await aiKegiatan(m, true);
@@ -23809,6 +23811,7 @@ var AKUN = { h: "", ok: false, msg: "", busy: false, mask: "" };
     } catch (x) { AKUN.busy = false; say("Gagal menyimpan. Periksa internet lalu coba lagi."); }
   });
 })();
+
 
 ;(function(){try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}catch(e){}})();
 </script>
