@@ -1200,6 +1200,17 @@ img, video, canvas, svg { max-width: 100%; }
 <script>
 function IMGU(p){return location.href.replace(/[#?].*$/,"").replace(/[^\/]*$/,"")+p}
 
+/* ===== Saat aplikasi dibuka kembali (setelah diminimalkan): jangan jalankan belasan pengecekan sekaligus ===== */
+(function () {
+  var ae = document.addEventListener, n = 0;
+  document.addEventListener = function (t, f, o) {
+    if (t === "visibilitychange" && typeof f === "function") {
+      var idx = n++, tunda = Math.min(4500, 250 + idx * 300);
+      return ae.call(document, t, function (ev) { if (document.hidden) return f.call(this, ev); var self = this; setTimeout(function () { try { f.call(self, ev); } catch (e) { /* abaikan */ } }, tunda); }, o);
+    }
+    return ae.apply(document, arguments);
+  };
+})();
 /* ===== KONTEN: ganti bagian ini untuk mata pelajaran lain ===== */
 var KKM = 76;
 var JUMLAH_EVALUASI = 30;
@@ -4874,7 +4885,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.78.2";
+var APP_V = "2.79.0";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -5394,6 +5405,25 @@ async function syncCall(url, q, ms) {
     return j;
   } finally { clearTimeout(t); }
 }
+/* ===== Kotak keluar: tulisan siswa yang gagal terkirim disimpan di perangkat dan dikirim ulang otomatis ===== */
+var OB = { busy: false };
+function obBaca() { try { var q = JSON.parse(localStorage.getItem("bt_outbox") || "[]"); return Array.isArray(q) ? q : []; } catch (e) { return []; } }
+function obTulis(q) { try { localStorage.setItem("bt_outbox", JSON.stringify(q.slice(-40))); } catch (e) { /* abaikan */ } }
+function obTambah(p, d) { var q = obBaca().filter(function (x) { return x.p !== p; }); q.push({ p: p, d: d, t: Date.now() }); obTulis(q); }
+function obHapus(p) { var q = obBaca(); var r = q.filter(function (x) { return x.p !== p; }); if (r.length !== q.length) obTulis(r); }
+async function obKirim() {
+  if (OB.busy || S.teacher || !S.db || !S.db.sync) return; var q = obBaca(); if (!q.length) return; OB.busy = true;
+  try {
+    for (var i = 0; i < q.length; i++) {
+      try { await S.db.doc(q[i].p).set(q[i].d); } catch (e) { break; }
+    }
+  } finally { OB.busy = false; }
+  if (!obBaca().length && S.view !== "login") { try { toast("Data yang tertunda sudah terkirim ke guru."); } catch (e) { /* abaikan */ } }
+}
+setInterval(function () { obKirim(); }, 25000);
+window.addEventListener("online", function () { setTimeout(obKirim, 1500); });
+document.addEventListener("visibilitychange", function () { if (!document.hidden) obKirim(); });
+setTimeout(obKirim, 6000);
 async function syncConnect(urlOpt) {
   const url = urlOpt || syncUrl(); if (!url) return null;
   const boot = await syncCall(url, { a: "boot" }, 45000);
@@ -5408,7 +5438,11 @@ async function syncConnect(urlOpt) {
           if (path in cache) return snap(path.split("/").pop(), cache[path]);
           const j = await syncCall(url, { a: "get", p: path }); return snap(path.split("/").pop(), j.d);
         },
-        set: async (data) => { await syncCall(url, { a: "set", p: path, d: data }); if (path in cache) cache[path] = data; },
+        set: async (data) => {
+          const antri = !S.guruKey && !/^(konten|modulprog)\//.test(path);
+          try { await syncCall(url, { a: "set", p: path, d: data }, 45000); if (path in cache) cache[path] = data; if (antri) obHapus(path); }
+          catch (e) { if (antri) obTambah(path, data); throw e; }
+        },
         delete: async () => { await syncCall(url, { a: "del", p: path }); if (path in cache) cache[path] = null; }
       };
     },
