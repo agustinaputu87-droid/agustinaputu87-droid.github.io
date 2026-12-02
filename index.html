@@ -4874,7 +4874,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.78.0";
+var APP_V = "2.78.1";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -9531,7 +9531,7 @@ function aiPesanGalat(e) {
   if (m.indexOf("ai-batas") >= 0) return "Batas pemakaian AI hari ini sudah tercapai. Coba lagi besok atau naikkan AI_MAKS.";
   if (m.indexOf("ai-format") >= 0) return "Jawaban AI tidak terbaca. Coba lagi.";
   if (m.indexOf("izin") >= 0) return "Hanya guru yang boleh memakai AI.";
-  if (m.indexOf("jenis") >= 0 || m.indexOf("aksi") >= 0 || m === "gagal") return "Server belum mendukung AI. Pasang Code.gs versi online-11 lalu Deploy ulang.";
+  if (m.indexOf("jenis") >= 0 || m.indexOf("aksi") >= 0 || m === "gagal") return "Server menolak permintaan AI (kode: " + m.slice(0, 90) + "). Bila terus berulang, Terapkan ulang Apps Script sebagai Versi baru lalu scan lagi.";
   if (m.indexOf("ai-") === 0) return "AI gagal: " + m.slice(3);
   return "AI tidak dapat dihubungi: " + (m || "periksa internet dan server sinkronisasi.");
 }
