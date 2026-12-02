@@ -4885,7 +4885,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.79.0";
+var APP_V = "2.80.0";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -23875,7 +23875,10 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
   var R_MM = 2.7, MSZ = 9, MK = [[15, 15], [195, 15], [15, 282], [195, 282]], LSK = "pandita_ljk", HUR = "ABCDE";
   var DEF = function () { return { mode: "poin", poin: 2, salah: 0, bPG: 60, bE: 40, ketat: "sedang", esai: [1, 2, 3, 4, 5].map(function () { return { maks: 8, kunci: "" }; }) }; };
   try { var c0 = JSON.parse(localStorage.getItem(LSK) || "null"); if (c0) { LJK.ujian = c0.ujian || []; LJK.hasil = c0.hasil || {}; } } catch (e) { /* abaikan */ }
-  function simpanLokal() { try { localStorage.setItem(LSK, JSON.stringify({ ujian: LJK.ujian, hasil: LJK.hasil })); } catch (e) { /* abaikan */ } }
+  function ringkasH(h) {
+    var o = {}; Object.keys(h || {}).forEach(function (uid) { o[uid] = {}; Object.keys(h[uid]).forEach(function (k) { var r = Object.assign({}, h[uid][k]); delete r.esImg; delete r.pv; if (r.esai) r.esai = r.esai.map(function (z) { var c = Object.assign({}, z); if (c.teks) c.teks = String(c.teks).slice(0, 700); return c; }); o[uid][k] = r; }); }); return o;
+  }
+  function simpanLokal() { try { localStorage.setItem(LSK, JSON.stringify({ ujian: LJK.ujian, hasil: ringkasH(LJK.hasil) })); } catch (e) { /* abaikan */ } }
   async function kirimSas(u, semua) {
     if (!S.teacher || !u) return { ok: false, pesan: "Hanya guru yang dapat mengirim nilai." };
     var Hs = LJK.hasil[u.id] || {}, ls = Object.keys(Hs).map(function (k) { return Hs[k]; }).filter(function (z) { return semua || !z.sementara; }); if (!ls.length) return { ok: true, n: 0, pesan: "Belum ada nilai yang siap dikirim." };
@@ -23885,10 +23888,34 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
     } catch (e) { return { ok: false, pesan: "Belum tersinkron ke Penilaian Akhir: " + ((e && e.message) || e) }; }
   }
   async function simpanServer() { var okS = await simpanServer0(); try { var ua = ujAktif(); if (ua && S.teacher && ua.fmt === "sas" && LJK.hasil[ua.id] && Object.keys(LJK.hasil[ua.id]).length) { var hs = await kirimSas(ua, false); LJK.sasMsg = hs.pesan; var el = document.getElementById("slSas"); if (el) el.textContent = hs.pesan; } } catch (e) {} return okS; }
-  async function simpanServer0() { simpanLokal(); try { if (S.db) await withTimeout(S.db.doc("konten/ljk").set({ json: JSON.stringify({ ujian: LJK.ujian, hasil: LJK.hasil }), u: Date.now() }), 25000); return true; } catch (e) { return false; } }
+  var HSH = {};
+  async function simpanServer0() {
+    simpanLokal();
+    try {
+      if (!S.db) return false; var H = ringkasH(LJK.hasil), ids = Object.keys(H), gagal = false;
+      for (var i = 0; i < ids.length; i++) {
+        var js = JSON.stringify(H[ids[i]]); if (HSH[ids[i]] === js) continue;
+        try { await withTimeout(S.db.doc("konten/ljkh_" + ids[i]).set({ json: js, u: Date.now() }), 40000); HSH[ids[i]] = js; } catch (e) { gagal = true; }
+      }
+      await withTimeout(S.db.doc("konten/ljk").set({ json: JSON.stringify({ ujian: LJK.ujian, hasil: {}, split: ids }), u: Date.now() }), 25000);
+      return !gagal;
+    } catch (e) { return false; }
+  }
   async function muat() {
-    if (LJK.ok) return; LJK.ok = true;
-    try { if (S.db) { var sk = await withTimeout(S.db.doc("konten/ljk").get(), 12000); if (sk.exists && sk.data().json) { var d = JSON.parse(sk.data().json); if (d && d.ujian) { LJK.ujian = d.ujian; LJK.hasil = d.hasil || {}; simpanLokal(); } } } } catch (e) { LJK.ok = false; }
+    if (LJK.ok) return; if (!S.db) return; LJK.ok = true;
+    try {
+      var sk = await withTimeout(S.db.doc("konten/ljk").get(), 12000);
+      if (sk.exists && sk.data().json) {
+        var d = JSON.parse(sk.data().json);
+        if (d && d.ujian) {
+          var hs = d.hasil || {};
+          if (d.split) { for (var i = 0; i < d.split.length; i++) { var id = d.split[i]; var sh = await withTimeout(S.db.doc("konten/ljkh_" + id).get(), 15000); if (sh.exists && sh.data().json) { var hh = JSON.parse(sh.data().json); HSH[id] = sh.data().json; hs[id] = Object.assign({}, hh, (LJK.hasil[id] || {})); } else if (LJK.hasil[id]) hs[id] = LJK.hasil[id]; } }
+          else { Object.keys(LJK.hasil || {}).forEach(function (id) { hs[id] = Object.assign({}, hs[id] || {}, LJK.hasil[id]); }); }
+          var lokalUjian = (LJK.ujian || []).filter(function (u) { return !d.ujian.some(function (x) { return x.id === u.id; }); });
+          LJK.ujian = d.ujian.concat(lokalUjian); LJK.hasil = hs; simpanLokal();
+        }
+      }
+    } catch (e) { LJK.ok = false; }
     if (S.view === "scanljk") render();
   }
   /* ---------- tata letak ---------- */
@@ -24161,9 +24188,21 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
       (r.lanjut ? '<p class="hint">Esai: ' + r.lanjut + " halaman lanjutan digabung ke lembar ini.</p>" : "") + (r.esMsg ? '<p class="hint" style="color:#b45309">' + esc(r.esMsg) + "</p>" : "") + (r.esImg ? '<details style="margin-top:6px"><summary class="hint">Lihat foto bagian esai</summary><img src="' + r.esImg + '" alt="" style="max-width:100%;border-radius:6px;margin-top:4px"></details>' : "") +
       (es.length ? es.map(function (e, i) { return '<div style="border-top:1px dashed var(--line,#e2e8f0);padding-top:6px;margin-top:6px"><div class="row" style="gap:8px;align-items:center"><b>Esai ' + (i + 1) + '</b><label class="hint">Skor <input type="number" min="0" max="' + esc(e.maks) + '" step="0.5" data-sl="eskor" data-k="' + esc(aksi) + '" data-i="' + i + '" value="' + (e.skor == null ? "" : esc(e.skor)) + '" style="width:80px"> / ' + esc(e.maks) + "</label>" + (e.ai ? '<span class="hint">dinilai AI</span>' : "") + '</div><textarea rows="3" data-sl="etxt" data-k="' + esc(aksi) + '" data-i="' + i + '" style="width:100%" placeholder="Jawaban siswa (hasil baca AI, bisa diedit)">' + esc(e.teks || "") + "</textarea>" + (e.ulasan ? '<div class="hint">Ulasan AI: ' + esc(e.ulasan) + "</div>" : "") + "</div>"; }).join("") : "") + "</div>";
   }
+  function ringkasKelas(u) {
+    var H = LJK.hasil[u.id] || {}, g = {};
+    Object.keys(H).forEach(function (k) { var r = H[k], kl = r.kelas || "?"; var o = g[kl] = g[kl] || { n: 0, sum: 0, sem: 0, t: 0 }; o.n++; o.sum += +r.akhir || 0; if (r.sementara) o.sem++; if ((r.t || 0) > o.t) o.t = r.t || 0; });
+    return Object.keys(g).sort().map(function (kl) { var o = g[kl]; return { kelas: kl, n: o.n, rata: Math.round(o.sum / o.n * 10) / 10, sem: o.sem, t: o.t }; });
+  }
+  function panelKelas(u, linkHasil) {
+    var L = ringkasKelas(u); if (!L.length) return "";
+    return '<div style="border:1px solid #bfe9d6;background:#f3fcf8;border-radius:12px;padding:10px;margin:8px 0"><b>Status kelas</b>' + L.map(function (x) {
+      var tg = x.t ? new Date(x.t + 8 * 3600000).toISOString().slice(0, 16).replace("T", " ") : "";
+      return '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span>Kelas <b>' + esc(x.kelas) + "</b>: " + (x.sem ? '<span style="color:#b45309;font-weight:700">sebagian belum final (' + x.sem + " esai belum dinilai)</span>" : '<span style="color:#15803d;font-weight:700">sudah dinilai</span>') + " · " + x.n + " siswa · rata-rata " + x.rata + (tg ? " · terakhir " + tg : "") + "</span>" + (linkHasil ? '<button type="button" class="btn ghost small" data-sl="lkelas" data-k="' + esc(x.kelas) + '">Lihat hasil</button>' : "") + "</div>";
+    }).join("") + '<div class="hint" style="margin-top:6px">Kelas yang sudah dinilai tidak perlu dipindai lagi. Untuk mengubah nilai, unggah ulang lembar siswa yang ingin diubah (satu per satu atau satu kelas sekaligus): nilai lama siswa itu otomatis diganti, siswa lain tidak berubah.</div></div>';
+  }
   function tabScan() {
     var u = ujAktif(); if (!u) return selUjian() + '<p class="hint">Pilih ujian dulu. Buat ujian di tab Ujian & Kunci.</p>'; var tot = Object.keys(LJK.hasil[u.id] || {}).length, adaEs = setU(u).esai.length > 0 && u.fmt === "sas";
-    return selUjian() + '<p class="hint">Unggah foto atau PDF hasil scan (JPG, PNG, WebP, PDF; boleh banyak lembar sekaligus). Seluruh lembar dan kotak hitam penanda harus terlihat. Sudah terscan: <b>' + tot + "</b> lembar." + (adaEs ? " Esai dibaca dan dikoreksi AI otomatis." : "") + "</p>" +
+    return selUjian() + panelKelas(u, true) + '<p class="hint">Unggah foto atau PDF hasil scan (JPG, PNG, WebP, PDF; boleh banyak lembar sekaligus). Seluruh lembar dan kotak hitam penanda harus terlihat. Sudah terscan: <b>' + tot + "</b> lembar." + (adaEs ? " Esai dibaca dan dikoreksi AI otomatis." : "") + "</p>" +
       '<div class="row" style="gap:8px;flex-wrap:wrap"><label class="btn' + (LJK.busy ? " disabled" : "") + '" style="cursor:pointer">Ambil foto (kamera)<input type="file" accept="image/*" capture="environment" data-sl="file" style="position:absolute;opacity:0;width:0;height:0"></label>' +
       '<label class="btn ghost" style="cursor:pointer">Pilih foto / PDF dari berkas<input type="file" accept="image/*,application/pdf,.pdf" multiple data-sl="file" style="position:absolute;opacity:0;width:0;height:0"></label></div><p class="hint" id="slM" role="status">' + esc(LJK.msg) + "</p>" +
       LJK.log.map(function (r, i) { return r.err ? '<div style="border:1px solid #fecaca;border-radius:10px;padding:8px;margin:6px 0"><b style="color:#b91c1c">Gagal</b><div class="hint">' + esc(r.err) + "</div></div>" : kartu(r, u, "log" + i); }).join("");
@@ -24176,11 +24215,12 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
     return { kol: kol, rows: rows, rata: ak.length ? Math.round(ak.reduce(function (a, b) { return a + b; }, 0) / ak.length * 10) / 10 : 0, maks: ak.length ? Math.max.apply(null, ak) : 0, min: ak.length ? Math.min.apply(null, ak) : 0, sem: ls.some(function (r) { return r.sementara; }) };
   }
   function tabHasil() {
-    var u = ujAktif(); if (!u) return selUjian(); var H = LJK.hasil[u.id] || {}, rows = Object.keys(H).map(function (k) { return { k: k, r: H[k] }; }).sort(function (a, b) { return (a.r.kelas || "").localeCompare(b.r.kelas || "") || a.r.absen - b.r.absen; });
-    if (!rows.length) return selUjian() + '<p class="hint">Belum ada hasil scan untuk ujian ini.</p>'; var ak = rows.map(function (x) { return x.r.akhir; }), rata = ak.reduce(function (a, b) { return a + b; }, 0) / ak.length, per = [];
+    var u = ujAktif(); if (!u) return selUjian(); var H = LJK.hasil[u.id] || {}, rows = Object.keys(H).map(function (k) { return { k: k, r: H[k] }; }).filter(function (x) { return !LJK.fk || (x.r.kelas || "?") === LJK.fk; }).sort(function (a, b) { return (a.r.kelas || "").localeCompare(b.r.kelas || "") || a.r.absen - b.r.absen; });
+    var kls = ringkasKelas(u), fk = '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><label class="hint" for="slFk">Tampilkan kelas</label><select id="slFk" data-sl="fk" style="min-width:140px"><option value="">Semua kelas</option>' + kls.map(function (x) { return '<option value="' + esc(x.kelas) + '"' + (LJK.fk === x.kelas ? " selected" : "") + ">" + esc(x.kelas) + " (" + x.n + ")</option>"; }).join("") + "</select></div>";
+    if (!rows.length) return selUjian() + panelKelas(u, false) + '<p class="hint">Belum ada hasil scan untuk ujian ini.</p>'; var ak = rows.map(function (x) { return x.r.akhir; }), rata = ak.reduce(function (a, b) { return a + b; }, 0) / ak.length, per = [];
     for (var i = 0; i < u.n; i++) { var bn = 0; var ktt = kunciTok(u.kA); rows.forEach(function (x) { if (ktt[i] !== "?" && x.r.jawab[i] === ktt[i]) bn++; }); per.push(Math.round(bn / rows.length * 100)); }
     var det = LJK.det && H[LJK.det];
-    return selUjian() + '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" data-sl="xls">Unduh Excel</button><button type="button" class="btn small ghost" data-sl="pdfh">Unduh PDF</button><button type="button" class="btn small ghost" data-sl="csv">Unduh CSV</button><button type="button" class="btn small" data-sl="kesas">Kirim ke kolom SAS (Penilaian Akhir)</button><span class="hint" id="slSas" role="status" style="flex-basis:100%">' + esc(LJK.sasMsg || "") + '</span><span class="hint">Rata-rata <b>' + Math.round(rata * 10) / 10 + "</b> · tertinggi " + Math.max.apply(null, ak) + " · terendah " + Math.min.apply(null, ak) + " · " + rows.length + ' siswa</span></div><div style="overflow:auto;margin-top:8px"><table class="tbl" style="width:100%;border-collapse:collapse"><thead><tr><th>Kelas</th><th>Absen</th><th>Nama</th><th>NIS</th><th>Benar</th><th>Salah</th><th>PG</th><th>Esai</th><th>Akhir</th><th></th></tr></thead><tbody>' +
+    return selUjian() + panelKelas(u, false) + fk + '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" data-sl="xls">Unduh Excel</button><button type="button" class="btn small ghost" data-sl="pdfh">Unduh PDF</button><button type="button" class="btn small ghost" data-sl="csv">Unduh CSV</button><button type="button" class="btn small" data-sl="kesas">Kirim ke kolom SAS (Penilaian Akhir)</button><span class="hint" id="slSas" role="status" style="flex-basis:100%">' + esc(LJK.sasMsg || "") + '</span><span class="hint">Rata-rata <b>' + Math.round(rata * 10) / 10 + "</b> · tertinggi " + Math.max.apply(null, ak) + " · terendah " + Math.min.apply(null, ak) + " · " + rows.length + ' siswa</span></div><div style="overflow:auto;margin-top:8px"><table class="tbl" style="width:100%;border-collapse:collapse"><thead><tr><th>Kelas</th><th>Absen</th><th>Nama</th><th>NIS</th><th>Benar</th><th>Salah</th><th>PG</th><th>Esai</th><th>Akhir</th><th></th></tr></thead><tbody>' +
       rows.map(function (x) { var r = x.r; return "<tr><td>" + esc(r.kelas || "-") + "</td><td>" + r.absen + "</td><td>" + esc(r.nama || "-") + "</td><td>" + esc(r.nis || "-") + "</td><td>" + r.benar + "</td><td>" + r.salah + "</td><td>" + (r.pgPoin != null ? r.pgPoin : r.pgPct) + "</td><td>" + (r.pgPoin != null ? (r.esPoin || 0) : (r.esaiPct == null ? "-" : r.esaiPct)) + "</td><td><b>" + r.akhir + (r.sementara ? "*" : "") + '</b></td><td style="white-space:nowrap"><button type="button" class="btn ghost small" data-sl="lihat" data-k="' + esc(x.k) + '">Rincian</button> <button type="button" class="btn ghost small danger" data-sl="hr" data-k="' + esc(x.k) + '">Hapus</button></td></tr>'; }).join("") + "</tbody></table></div>" +
       (rows.some(function (x) { return x.r.sementara; }) ? '<p class="hint">* nilai sementara: esai belum dinilai.</p>' : "") + (det ? '<h3 style="margin:12px 0 4px">Rincian</h3>' + kartu(det, u, "det") : "") +
       '<h4 style="margin:12px 0 4px">Ketepatan per soal PG (% siswa benar)</h4><div class="hint" style="line-height:1.9">' + per.map(function (p, i) { return '<span style="display:inline-block;margin:0 8px 0 0;' + (p < 40 ? "color:#b91c1c;font-weight:700" : "") + '">' + (i + 1) + ": " + p + "%</span>"; }).join("") + "</div>";
@@ -24234,8 +24274,8 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
         } catch (e2) { LJK.log.push({ err: String((e2 && e2.message) || "Lembar gagal dibaca.") }); }
       }
     }
-    LJK.busy = false; LJK.log.forEach(function (r) { if (!r.err) { hitung(u, r); if (r.absen != null && r.kelas) { LJK.hasil[u.id] = LJK.hasil[u.id] || {}; LJK.hasil[u.id][kunciRec(r.kelas, r.absen)] = r; } } });
-    var ok = await simpanServer(); LJK.msg = "Selesai. " + (ok ? "Tersimpan." : "Tersimpan di perangkat (server belum terjangkau)."); render();
+    LJK.busy = false; var baru = 0, ganti = 0; LJK.log.forEach(function (r) { if (!r.err) { hitung(u, r); if (r.absen != null && r.kelas) { LJK.hasil[u.id] = LJK.hasil[u.id] || {}; var kk = kunciRec(r.kelas, r.absen); if (LJK.hasil[u.id][kk]) { ganti++; r.diganti = true; } else baru++; LJK.hasil[u.id][kk] = r; } } });
+    var ok = await simpanServer(); LJK.msg = "Selesai. " + baru + " siswa baru" + (ganti ? ", " + ganti + " siswa nilainya diperbarui (nilai lama diganti)" : "") + ". " + (ok ? "Tersimpan." : "Tersimpan di perangkat (server belum terjangkau)."); render();
   }
   /* ---------- unggah kunci jawaban dari berkas (foto, PDF, Word, Excel, CSV, teks, dll.) ---------- */
   function le16(b, o) { return b[o] | (b[o + 1] << 8); }
@@ -24341,6 +24381,7 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
     }
   });
   function hitungSemua(u) { var H = LJK.hasil[u.id] || {}; Object.keys(H).forEach(function (k) { hitung(u, H[k]); }); }
+  document.addEventListener("change", function (e) { var t = e.target; if (t && t.getAttribute && t.getAttribute("data-sl") === "fk") { LJK.fk = t.value || ""; render(); } });
   document.addEventListener("click", async function (e) {
     var b = e.target.closest && e.target.closest("[data-sl]"); if (!b || !S.teacher || b.tagName === "INPUT" || b.tagName === "SELECT" || b.tagName === "TEXTAREA") return; var a = b.dataset.sl, u = ujAktif();
     if (a === "tab") { LJK.tab = b.dataset.v; LJK.msg = ""; render(); }
@@ -24361,6 +24402,7 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
     else if (a === "esadd" && u) { setU(u).esai.push({ maks: 10, kunci: "" }); render(); }
     else if (a === "esdel" && u) { setU(u).esai.splice(+b.dataset.i, 1); render(); }
     else if (a === "setsimpan" && u) { hitungSemua(u); var s2 = await simpanServer(); LJK.msg = s2 ? "Pengaturan tersimpan. Nilai yang sudah ada dihitung ulang." : "Tersimpan di perangkat (server belum terjangkau)."; render(); }
+    else if (a === "lkelas") { LJK.fk = b.dataset.k || ""; LJK.tab = "hasil"; render(); }
     else if (a === "lihat" && u) { LJK.det = b.dataset.k; render(); }
     else if (a === "hr" && u) { if (!confirm("Hapus hasil siswa ini?")) return; if (LJK.hasil[u.id]) { delete LJK.hasil[u.id][b.dataset.k]; if (LJK.det === b.dataset.k) LJK.det = ""; await simpanServer(); render(); } }
     else if (a === "kesas" && u) {
