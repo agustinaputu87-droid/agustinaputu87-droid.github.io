@@ -4874,7 +4874,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.78.1";
+var APP_V = "2.78.2";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -5390,7 +5390,7 @@ async function syncCall(url, q, ms) {
       catch (e1) { if (ctl.signal.aborted) throw e1; r = await kirimPost(); }   // GET gagal (mis. jaringan seluler): ulangi lewat POST seperti jalur guru
     }
     const j = await r.json();
-    if (!j || !j.ok) throw new Error((j && j.err) || "gagal");
+    if (!j || !j.ok) throw new Error((j && (j.err || j.e)) || ("gagal" + (j ? " " + JSON.stringify(j).slice(0, 100) : "")));
     return j;
   } finally { clearTimeout(t); }
 }
@@ -24166,7 +24166,12 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
   async function koreksiEsai(u, r, rec, extra) {
     var cv = gabungVertikal(potongEsai(r, 1500), extra), s = setU(u); if (!cv) return; var jpg = cv.toDataURL("image/jpeg", 0.85); rec.esImg = jpg;
     try {
-      var x = await aiMinta("esai", { img: jpg.split(",")[1], mapel: "Pendidikan Agama Hindu dan Budi Pekerti", ketat: s.ketat, esai: s.esai.map(function (e, i) { return { no: i + 1, maks: +e.maks || 10, kunci: String(e.kunci || "").slice(0, 1500) }; }) }), L = (x && x.esai) || [];
+      var pay = { img: jpg.split(",")[1], mapel: "Pendidikan Agama Hindu dan Budi Pekerti", ketat: s.ketat, esai: s.esai.map(function (e, i) { return { no: i + 1, maks: +e.maks || 10, kunci: String(e.kunci || "").slice(0, 1500) }; }) }, x = null, galat = null;
+      for (var coba = 0; coba < 3; coba++) {
+        try { x = await aiMinta("esai", pay); galat = null; break; }
+        catch (e9) { galat = e9; var pm = String((e9 && e9.message) || e9); if (!/^gagal|Failed to fetch|NetworkError|abort|timeout/i.test(pm)) break; say("AI sibuk, mencoba lagi (" + (coba + 1) + ")…"); await new Promise(function (r) { setTimeout(r, 2500 * (coba + 1)); }); }
+      }
+      if (galat) throw galat; var L = (x && x.esai) || [];
       rec.esai = s.esai.map(function (e, i) { var a = L.find(function (z) { return +z.no === i + 1; }) || {}, sk = a.skor == null || a.skor === "" ? null : Math.max(0, Math.min(+a.skor, +e.maks || 10)); return { no: i + 1, maks: +e.maks || 10, teks: String(a.teks || "").trim(), skor: isNaN(sk) ? null : sk, ulasan: String(a.ulasan || "").trim(), ai: sk != null }; });
     } catch (er) { rec.esai = s.esai.map(function (e, i) { return { no: i + 1, maks: +e.maks || 10, teks: "", skor: null, ulasan: "", ai: false }; }); rec.esMsg = (/jenis|aksi/.test(String((er && er.message) || er)) ? "Koreksi esai AI belum terpasang di server: tempel TambahanEsai.gs di Apps Script lalu Terapkan ulang." : aiPesanGalat(er)) + " Nilai esai bisa diisi manual di bawah."; }
   }
