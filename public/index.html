@@ -4885,7 +4885,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.80.0";
+var APP_V = "2.81.0";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -5395,7 +5395,7 @@ async function syncCall(url, q, ms) {
   try {
     const kirimPost = () => fetch(url, { method: "POST", body: JSON.stringify(o), signal: ctl.signal });
     let r;
-    if (o.k || o.a === "set" || o.a === "del" || o.a === "up" || o.a === "nilaikel" || o.a === "nilaiur" || o.a === "nilaidk" || o.a === "forumai") r = await kirimPost();
+    if (o.k || o.a === "set" || o.a === "del" || o.a === "up" || o.a === "nilaikel" || o.a === "nilaiur" || o.a === "nilaidk" || o.a === "forumai" || o.a === "kf_kirim") r = await kirimPost();
     else {
       try { r = await fetch(url + "?" + new URLSearchParams(o).toString(), { signal: ctl.signal }); }
       catch (e1) { if (ctl.signal.aborted) throw e1; r = await kirimPost(); }   // GET gagal (mis. jaringan seluler): ulangi lewat POST seperti jalur guru
@@ -24214,13 +24214,61 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
     var ak = ls.map(function (r) { return +r.akhir || 0; });
     return { kol: kol, rows: rows, rata: ak.length ? Math.round(ak.reduce(function (a, b) { return a + b; }, 0) / ak.length * 10) / 10 : 0, maks: ak.length ? Math.max.apply(null, ak) : 0, min: ak.length ? Math.min.apply(null, ak) : 0, sem: ls.some(function (r) { return r.sementara; }) };
   }
+
+  /* ===== v2.81: terbitkan hasil ke menu siswa + konfirmasi tanda tangan/selfie orang tua ===== */
+  function idSis(r) { return slug((r.nama || "") + " " + (r.kelas || "")); }
+  function ujId(u) { return String(u.id).replace(/[^A-Za-z0-9_\-]/g, "").toLowerCase().slice(0, 60); }
+  async function terbitkanSiswa(u, on) {
+    u.terbit = !!on; await simpanServer();
+    var per = {};
+    LJK.ujian.forEach(function (q) {
+      var H = LJK.hasil[q.id] || {};
+      Object.keys(H).forEach(function (k) {
+        var r = H[k]; if (!r.nama || !r.kelas) return; var id = idSis(r), o = per[id] = per[id] || { nama: r.nama, kelas: r.kelas, items: [] };
+        if (q.terbit) o.items.push({ u: ujId(q), judul: q.nama, nilai: r.akhir, benar: r.benar, salah: r.salah, sem: !!r.sementara, t: r.t || 0 });
+      });
+    });
+    var ids = Object.keys(per), i = 0, ok = 0, gagal = 0;
+    async function kerja() { while (i < ids.length) { var id = ids[i++]; try { await withTimeout(S.db.doc("forum_ljk/" + id).set({ nama: per[id].nama, kelas: per[id].kelas, items: per[id].items, t: Date.now() }), 25000); ok++; } catch (e) { gagal++; } LJK.kfmsg = (on ? "Menerbitkan… " : "Menarik kembali… ") + (ok + gagal) + " dari " + ids.length; var m = document.getElementById("slKf"); if (m) m.textContent = LJK.kfmsg; } }
+    await Promise.all([kerja(), kerja(), kerja(), kerja()]);
+    LJK.kfmsg = (on ? "Hasil diterbitkan ke menu siswa: " : "Hasil ditarik dari menu siswa: ") + ok + " siswa" + (gagal ? ", " + gagal + " gagal (coba lagi)" : "") + ".";
+  }
+  async function kfMuat(u) {
+    LJK.kfmsg = "Memuat status konfirmasi…"; render();
+    try { var j = await syncCall(syncUrl(), { a: "kf_daftar", u: ujId(u) }, 40000); LJK.kf = LJK.kf || {}; LJK.kf[u.id] = j.d || {}; LJK.kfmsg = "Status konfirmasi dimuat: " + Object.keys(j.d || {}).length + " siswa sudah mengonfirmasi."; }
+    catch (e) { LJK.kfmsg = String((e && e.message) || e) === "aksi" ? "Server belum memasang TambahanKonfirmasi.gs." : "Gagal memuat: " + String((e && e.message) || e); }
+    render();
+  }
+  async function kfLihat(u, id) {
+    var ov = document.createElement("div"); ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px";
+    var e0 = ((LJK.kf || {})[u.id] || {})[id] || {};
+    ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:760px;width:100%;max-height:92vh;overflow:auto;padding:14px"><div class="row" style="justify-content:space-between;align-items:center"><b>' + esc(e0.n || id) + " · " + esc(e0.k || "") + '</b><button type="button" class="btn ghost small" id="kfTutup">Tutup</button></div><p class="hint">Dikonfirmasi: ' + (e0.t ? new Date(e0.t + 8 * 3600000).toISOString().slice(0, 16).replace("T", " ") + " WITA" : "-") + '</p><div id="kfIsi" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px"><p class="hint">Memuat foto…</p></div></div>';
+    document.body.appendChild(ov); ov.querySelector("#kfTutup").onclick = function () { ov.remove(); };
+    var nm = { ts: "Tanda tangan siswa", to: "Tanda tangan orang tua", fs: "Selfie siswa", fo: "Selfie orang tua" }, isi = ov.querySelector("#kfIsi"); isi.innerHTML = "";
+    for (var j of ["fs", "fo", "ts", "to"]) {
+      var kot = document.createElement("div"); kot.innerHTML = '<div class="hint"><b>' + nm[j] + '</b></div><div class="hint" data-w>Memuat…</div>'; isi.appendChild(kot);
+      try { var r = await syncCall(syncUrl(), { a: "kf_foto", u: ujId(u), id: id, j: j }, 40000); kot.querySelector("[data-w]").outerHTML = '<img alt="' + nm[j] + '" src="data:' + r.mime + ";base64," + r.b + '" style="max-width:100%;border:1px solid #e2e8f0;border-radius:10px;background:#fff">'; }
+      catch (e) { kot.querySelector("[data-w]").textContent = "Gagal memuat."; }
+    }
+  }
+  function panelKf(u, rows) {
+    var ada = (LJK.kf || {})[u.id], tot = rows.length, sudah = 0, belum = [], lst = [];
+    rows.forEach(function (x) { var id = idSis(x.r), e = ada && ada[id]; if (e) { sudah++; lst.push([id, e]); } else belum.push(x.r.nama + " (" + (x.r.kelas || "-") + ")"); });
+    return '<div style="border:1px solid #c7d7fe;background:#f5f8ff;border-radius:12px;padding:10px;margin:8px 0"><b>Terbit ke siswa &amp; konfirmasi orang tua</b> <span class="hint">' + (u.terbit ? "· hasil SUDAH tampil di menu siswa" : "· hasil belum tampil di menu siswa") + "</span>" +
+      '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn small" data-sl="terbit"' + (LJK.busyKf ? " disabled" : "") + ">" + (u.terbit ? "Perbarui terbitan" : "Terbitkan ke menu siswa") + "</button>" + (u.terbit ? '<button type="button" class="btn ghost small" data-sl="tarik"' + (LJK.busyKf ? " disabled" : "") + ">Tarik kembali</button>" : "") +
+      '<button type="button" class="btn ghost small" data-sl="kfmuat">Muat status konfirmasi</button>' + (ada ? '<button type="button" class="btn ghost small" data-sl="kfcsv">Unduh rekap (CSV)</button>' : "") + '</div><span class="hint" id="slKf" role="status">' + esc(LJK.kfmsg || "") + "</span>" +
+      (ada ? '<div class="hint" style="margin-top:6px">Sudah konfirmasi <b>' + sudah + "</b> dari " + tot + " siswa pada daftar ini.</div>" +
+        (lst.length ? '<div style="overflow:auto"><table class="tbl" style="width:100%"><thead><tr><th>Nama</th><th>Kelas</th><th>Waktu</th><th></th></tr></thead><tbody>' + lst.map(function (z) { return "<tr><td>" + esc(z[1].n) + "</td><td>" + esc(z[1].k) + "</td><td>" + new Date(z[1].t + 8 * 3600000).toISOString().slice(0, 16).replace("T", " ") + '</td><td><button type="button" class="btn ghost small" data-sl="kflihat" data-k="' + esc(z[0]) + '">Lihat foto &amp; ttd</button> <button type="button" class="btn ghost small danger" data-sl="kfhapus" data-k="' + esc(z[0]) + '">Hapus</button></td></tr>'; }).join("") + "</tbody></table></div>" : "") +
+        (belum.length ? '<details><summary class="hint">Belum konfirmasi (' + belum.length + ")</summary><div class=\"hint\">" + belum.map(esc).join(", ") + "</div></details>" : "") : "") +
+      '<div class="hint" style="margin-top:4px">Foto dan tanda tangan tersimpan di Google Drive Anda (folder PANDITA_KONFIRMASI_LJK), bukan di LMS. Hanya Anda yang dapat melihatnya.</div></div>';
+  }
   function tabHasil() {
     var u = ujAktif(); if (!u) return selUjian(); var H = LJK.hasil[u.id] || {}, rows = Object.keys(H).map(function (k) { return { k: k, r: H[k] }; }).filter(function (x) { return !LJK.fk || (x.r.kelas || "?") === LJK.fk; }).sort(function (a, b) { return (a.r.kelas || "").localeCompare(b.r.kelas || "") || a.r.absen - b.r.absen; });
     var kls = ringkasKelas(u), fk = '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><label class="hint" for="slFk">Tampilkan kelas</label><select id="slFk" data-sl="fk" style="min-width:140px"><option value="">Semua kelas</option>' + kls.map(function (x) { return '<option value="' + esc(x.kelas) + '"' + (LJK.fk === x.kelas ? " selected" : "") + ">" + esc(x.kelas) + " (" + x.n + ")</option>"; }).join("") + "</select></div>";
     if (!rows.length) return selUjian() + panelKelas(u, false) + '<p class="hint">Belum ada hasil scan untuk ujian ini.</p>'; var ak = rows.map(function (x) { return x.r.akhir; }), rata = ak.reduce(function (a, b) { return a + b; }, 0) / ak.length, per = [];
     for (var i = 0; i < u.n; i++) { var bn = 0; var ktt = kunciTok(u.kA); rows.forEach(function (x) { if (ktt[i] !== "?" && x.r.jawab[i] === ktt[i]) bn++; }); per.push(Math.round(bn / rows.length * 100)); }
     var det = LJK.det && H[LJK.det];
-    return selUjian() + panelKelas(u, false) + fk + '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" data-sl="xls">Unduh Excel</button><button type="button" class="btn small ghost" data-sl="pdfh">Unduh PDF</button><button type="button" class="btn small ghost" data-sl="csv">Unduh CSV</button><button type="button" class="btn small" data-sl="kesas">Kirim ke kolom SAS (Penilaian Akhir)</button><span class="hint" id="slSas" role="status" style="flex-basis:100%">' + esc(LJK.sasMsg || "") + '</span><span class="hint">Rata-rata <b>' + Math.round(rata * 10) / 10 + "</b> · tertinggi " + Math.max.apply(null, ak) + " · terendah " + Math.min.apply(null, ak) + " · " + rows.length + ' siswa</span></div><div style="overflow:auto;margin-top:8px"><table class="tbl" style="width:100%;border-collapse:collapse"><thead><tr><th>Kelas</th><th>Absen</th><th>Nama</th><th>NIS</th><th>Benar</th><th>Salah</th><th>PG</th><th>Esai</th><th>Akhir</th><th></th></tr></thead><tbody>' +
+    return selUjian() + panelKelas(u, false) + panelKf(u, rows) + fk + '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" data-sl="xls">Unduh Excel</button><button type="button" class="btn small ghost" data-sl="pdfh">Unduh PDF</button><button type="button" class="btn small ghost" data-sl="csv">Unduh CSV</button><button type="button" class="btn small" data-sl="kesas">Kirim ke kolom SAS (Penilaian Akhir)</button><span class="hint" id="slSas" role="status" style="flex-basis:100%">' + esc(LJK.sasMsg || "") + '</span><span class="hint">Rata-rata <b>' + Math.round(rata * 10) / 10 + "</b> · tertinggi " + Math.max.apply(null, ak) + " · terendah " + Math.min.apply(null, ak) + " · " + rows.length + ' siswa</span></div><div style="overflow:auto;margin-top:8px"><table class="tbl" style="width:100%;border-collapse:collapse"><thead><tr><th>Kelas</th><th>Absen</th><th>Nama</th><th>NIS</th><th>Benar</th><th>Salah</th><th>PG</th><th>Esai</th><th>Akhir</th><th></th></tr></thead><tbody>' +
       rows.map(function (x) { var r = x.r; return "<tr><td>" + esc(r.kelas || "-") + "</td><td>" + r.absen + "</td><td>" + esc(r.nama || "-") + "</td><td>" + esc(r.nis || "-") + "</td><td>" + r.benar + "</td><td>" + r.salah + "</td><td>" + (r.pgPoin != null ? r.pgPoin : r.pgPct) + "</td><td>" + (r.pgPoin != null ? (r.esPoin || 0) : (r.esaiPct == null ? "-" : r.esaiPct)) + "</td><td><b>" + r.akhir + (r.sementara ? "*" : "") + '</b></td><td style="white-space:nowrap"><button type="button" class="btn ghost small" data-sl="lihat" data-k="' + esc(x.k) + '">Rincian</button> <button type="button" class="btn ghost small danger" data-sl="hr" data-k="' + esc(x.k) + '">Hapus</button></td></tr>'; }).join("") + "</tbody></table></div>" +
       (rows.some(function (x) { return x.r.sementara; }) ? '<p class="hint">* nilai sementara: esai belum dinilai.</p>' : "") + (det ? '<h3 style="margin:12px 0 4px">Rincian</h3>' + kartu(det, u, "det") : "") +
       '<h4 style="margin:12px 0 4px">Ketepatan per soal PG (% siswa benar)</h4><div class="hint" style="line-height:1.9">' + per.map(function (p, i) { return '<span style="display:inline-block;margin:0 8px 0 0;' + (p < 40 ? "color:#b91c1c;font-weight:700" : "") + '">' + (i + 1) + ": " + p + "%</span>"; }).join("") + "</div>";
@@ -24405,6 +24453,12 @@ var LJK = { ok: false, ujian: [], hasil: {}, sel: "", tab: "ujian", f: { nama: "
     else if (a === "lkelas") { LJK.fk = b.dataset.k || ""; LJK.tab = "hasil"; render(); }
     else if (a === "lihat" && u) { LJK.det = b.dataset.k; render(); }
     else if (a === "hr" && u) { if (!confirm("Hapus hasil siswa ini?")) return; if (LJK.hasil[u.id]) { delete LJK.hasil[u.id][b.dataset.k]; if (LJK.det === b.dataset.k) LJK.det = ""; await simpanServer(); render(); } }
+    else if (a === "terbit" && u) { if (LJK.busyKf) return; if (!S.db || !S.db.sync) { LJK.kfmsg = "Server belum terhubung."; render(); return; } if (LJK.hasil[u.id] && Object.keys(LJK.hasil[u.id]).some(function (k) { return LJK.hasil[u.id][k].sementara; }) && !confirm("Ada siswa yang esainya belum final. Tetap terbitkan?")) return; LJK.busyKf = true; render(); await terbitkanSiswa(u, true); LJK.busyKf = false; render(); }
+    else if (a === "tarik" && u) { if (LJK.busyKf || !confirm("Tarik hasil ujian ini dari menu siswa?")) return; LJK.busyKf = true; render(); await terbitkanSiswa(u, false); LJK.busyKf = false; render(); }
+    else if (a === "kfmuat" && u) { await kfMuat(u); }
+    else if (a === "kflihat" && u) { kfLihat(u, b.dataset.k); }
+    else if (a === "kfhapus" && u) { if (!confirm("Hapus konfirmasi (foto dan tanda tangan) siswa ini?")) return; try { await syncCall(syncUrl(), { a: "kf_hapus", u: ujId(u), id: b.dataset.k }, 30000); delete ((LJK.kf || {})[u.id] || {})[b.dataset.k]; LJK.kfmsg = "Konfirmasi dihapus."; } catch (e) { LJK.kfmsg = "Gagal menghapus."; } render(); }
+    else if (a === "kfcsv" && u) { var kk = (LJK.kf || {})[u.id] || {}, q2 = function (v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }, Hh = LJK.hasil[u.id] || {}, lsx = Object.keys(Hh).map(function (k) { return Hh[k]; }).sort(function (p, r) { return (p.kelas || "").localeCompare(r.kelas || "") || p.absen - r.absen; }); var csv2 = "﻿" + [["Kelas", "Absen", "Nama", "Nilai", "Konfirmasi", "Waktu"].map(q2).join(",")].concat(lsx.map(function (r) { var e = kk[idSis(r)]; return [r.kelas, r.absen, r.nama, r.akhir, e ? "Sudah" : "Belum", e ? new Date(e.t + 8 * 3600000).toISOString().slice(0, 16).replace("T", " ") : ""].map(q2).join(","); })).join("\r\n"); toast(unduhFile("konfirmasi-ljk-" + String(u.nama).replace(/[^A-Za-z0-9]+/g, "-") + ".csv", "text/csv;charset=utf-8", csv2) ? "Rekap diunduh." : "Unduhan tidak didukung."); }
     else if (a === "kesas" && u) {
       var Hs = LJK.hasil[u.id] || {}, ls = Object.keys(Hs).map(function (k) { return Hs[k]; }); if (!ls.length) { LJK.msg = "Belum ada hasil."; render(); return; }
       var skip = ls.filter(function (z) { return z.sementara; }).length; if (skip && !confirm(skip + " siswa nilainya masih sementara (esai belum dinilai). Tetap kirim?")) return;
@@ -24423,6 +24477,91 @@ FREE_VIEWS.push("scanljk");
 var _navKeLj = navKe; navKe = function (v) { if (v === "scanljk" && S.teacher) { if (guardActive()) return; setView("scanljk"); return; } return _navKeLj.apply(this, arguments); };
 var _navKeyLj = navKey; navKey = function () { return (S.teacher && S.view === "scanljk") ? "scanljk" : _navKeyLj(); };
 
+
+/* ===== v2.81: hasil LJK di menu siswa + konfirmasi tanda tangan dan selfie siswa & orang tua ===== */
+(function () {
+  var KF = { d: null, st: {}, tried: false, busy: false, dlg: null, msg: "" };
+  function lsKey() { return "kf_ok_" + docId(); }
+  function lokal() { try { return JSON.parse(localStorage.getItem(lsKey()) || "{}") || {}; } catch (e) { return {}; } }
+  async function kfMuatS() {
+    if (KF.busy || S.teacher || !S.nama) return; KF.busy = true;
+    try { var r = await withTimeout(S.db.doc("forum_ljk/" + docId()).get(), 15000); KF.d = r && r.exists !== false && r.data ? r.data() : null; } catch (e) { /* abaikan */ }
+    try { var j = await syncCall(syncUrl(), { a: "kf_status", id: docId(), nama: S.nama, kelas: S.kelas }, 15000); KF.st = j.ada || {}; } catch (e) { KF.st = lokal(); }
+    KF.busy = false; KF.tried = true; if (S.view === "nilai") render();
+  }
+  function kartuKf() {
+    var h = '<div class="pnl stack" id="kfBox"><div class="pnl-h" style="margin:0"><span class="sq" style="background:#2563eb">' + ico("badge", 20) + '</span><b style="font-size:19px">Hasil Ujian (LJK)</b></div>';
+    if (!KF.tried) return h + '<p class="hint">Memuat hasil ujian…</p></div>';
+    var it = (KF.d && KF.d.items) || [];
+    if (!it.length) return h + '<p class="hint">Belum ada hasil ujian LJK yang diterbitkan guru.</p></div>';
+    h += it.map(function (x) {
+      var ok = KF.st[x.u] || lokal()[x.u];
+      return '<div style="border:1px solid #e2e8f0;border-radius:12px;padding:10px;margin:6px 0"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><b>' + esc(x.judul) + '</b><div class="hint">Benar ' + x.benar + " · Salah " + x.salah + (x.sem ? " · nilai sementara (esai belum final)" : "") + '</div></div><span class="pill big solid">' + x.nilai + "</span></div>" +
+        (ok ? '<div class="hint" style="color:#15803d;margin-top:6px">✔ Sudah dikonfirmasi bersama orang tua.</div>' : '<div class="row" style="margin-top:8px"><button type="button" class="btn small" data-kf="buka" data-u="' + esc(x.u) + '" data-j="' + esc(x.judul) + '" data-n="' + x.nilai + '">Konfirmasi bersama orang tua</button></div>') + "</div>";
+    }).join("");
+    return h + '<p class="hint">Konfirmasi berisi tanda tangan dan selfie kamu bersama orang tua/wali, untuk menunjukkan bahwa hasil ini sudah dilihat bersama.</p></div>';
+  }
+  var _vn3 = viewNilai;
+  viewNilai = function () {
+    var h = _vn3.apply(this, arguments);
+    if (S.teacher) return h;
+    if (!KF.tried && !KF.busy) setTimeout(kfMuatS, 0);
+    return kartuKf() + h;
+  };
+  /* ---- dialog ---- */
+  function pad(cv) {
+    var g = cv.getContext("2d"), on = false, px = null; cv.dataset.isi = ""; g.lineWidth = 3; g.lineCap = "round"; g.strokeStyle = "#111";
+    function pos(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; }
+    cv.style.touchAction = "none";
+    cv.addEventListener("pointerdown", function (e) { on = true; px = pos(e); cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+    cv.addEventListener("pointermove", function (e) { if (!on) return; var p = pos(e); g.beginPath(); g.moveTo(px[0], px[1]); g.lineTo(p[0], p[1]); g.stroke(); px = p; cv.dataset.isi = "1"; e.preventDefault(); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (n) { cv.addEventListener(n, function () { on = false; }); });
+  }
+  function kecil(file, maks) {
+    return new Promise(function (ok, gagal) {
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () { var sc = Math.min(1, maks / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", 0.6).split(",")[1]); };
+      im.onerror = function () { URL.revokeObjectURL(url); gagal(new Error("foto")); };
+      im.src = url;
+    });
+  }
+  function bukaDlg(u, judul, nilai) {
+    var ov = document.createElement("div"); ov.id = "kfDlg"; ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:10px";
+    var foto = function (k, t) { return '<div><div class="hint"><b>' + t + '</b></div><label class="btn ghost small" style="cursor:pointer">Ambil selfie<input type="file" accept="image/*" capture="user" data-f="' + k + '" style="position:absolute;opacity:0;width:0;height:0"></label><div><img data-p="' + k + '" alt="" style="display:none;max-width:100%;max-height:150px;border-radius:10px;margin-top:6px"></div></div>'; };
+    var ttd = function (k, t) { return '<div><div class="hint"><b>' + t + '</b> <button type="button" class="btn ghost small" data-hp="' + k + '">Hapus</button></div><canvas data-c="' + k + '" width="400" height="150" style="width:100%;max-width:420px;height:120px;border:1px dashed #94a3b8;border-radius:10px;background:#fff"></canvas></div>'; };
+    ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:560px;width:100%;max-height:94vh;overflow:auto;padding:14px"><div class="row" style="justify-content:space-between;align-items:center"><b>Konfirmasi hasil: ' + esc(judul) + '</b><button type="button" class="btn ghost small" data-kf="tutup">Tutup</button></div><p class="hint">Nilai kamu: <b>' + esc(nilai) + '</b>. Lihat hasil ini bersama orang tua/wali, lalu isi di bawah.</p><div style="display:grid;gap:12px">' + foto("fs", "Selfie siswa") + foto("fo", "Selfie orang tua/wali") + ttd("ts", "Tanda tangan siswa") + ttd("to", "Tanda tangan orang tua/wali") + '<label class="hint" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="kfSetuju"> <span>Kami setuju foto dan tanda tangan ini dipakai guru hanya untuk keperluan administrasi pembelajaran di sekolah, dan tidak dibagikan kepada pihak lain.</span></label><p class="hint" id="kfPesan" role="status" style="color:#b45309"></p><button type="button" class="btn" data-kf="kirim" data-u="' + esc(u) + '">Kirim konfirmasi</button></div></div>';
+    document.body.appendChild(ov); KF.dlg = { u: u, fs: "", fo: "" };
+    ov.querySelectorAll("canvas[data-c]").forEach(pad);
+  }
+  function tutupDlg() { var o = document.getElementById("kfDlg"); if (o) o.remove(); KF.dlg = null; }
+  document.addEventListener("change", async function (e) {
+    var t = e.target; if (!t || !t.dataset || !t.dataset.f || !KF.dlg) return; var k = t.dataset.f, f = t.files && t.files[0]; if (!f) return;
+    try { var b = await kecil(f, 640); KF.dlg[k] = b; var im = document.querySelector('#kfDlg img[data-p="' + k + '"]'); if (im) { im.src = "data:image/jpeg;base64," + b; im.style.display = "block"; } } catch (er) { var m = document.getElementById("kfPesan"); if (m) m.textContent = "Foto tidak bisa dibaca, coba ambil ulang."; }
+  });
+  document.addEventListener("click", async function (e) {
+    var b = e.target.closest && e.target.closest("[data-kf],[data-hp]"); if (!b || S.teacher) return;
+    if (b.dataset.hp) { var cv = document.querySelector('#kfDlg canvas[data-c="' + b.dataset.hp + '"]'); if (cv) { cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); cv.dataset.isi = ""; } return; }
+    var a = b.dataset.kf;
+    if (a === "buka") { bukaDlg(b.dataset.u, b.dataset.j, b.dataset.n); return; }
+    if (a === "tutup") { tutupDlg(); return; }
+    if (a === "kirim" && KF.dlg) {
+      var m = document.getElementById("kfPesan"), say = function (t) { if (m) m.textContent = t; };
+      var cs = document.querySelector('#kfDlg canvas[data-c="ts"]'), co = document.querySelector('#kfDlg canvas[data-c="to"]');
+      if (!KF.dlg.fs || !KF.dlg.fo) { say("Ambil selfie siswa dan selfie orang tua dulu."); return; }
+      if (!cs.dataset.isi || !co.dataset.isi) { say("Tanda tangan siswa dan orang tua harus diisi."); return; }
+      if (!document.getElementById("kfSetuju").checked) { say("Centang kotak persetujuan dulu."); return; }
+      b.disabled = true; say("Mengirim… jangan tutup halaman ini.");
+      try {
+        await syncCall(syncUrl(), { a: "kf_kirim", u: KF.dlg.u, id: docId(), nama: S.nama, kelas: S.kelas, ts: cs.toDataURL("image/png").split(",")[1], to: co.toDataURL("image/png").split(",")[1], fs: KF.dlg.fs, fo: KF.dlg.fo }, 90000);
+        var l = lokal(); l[KF.dlg.u] = Date.now(); try { localStorage.setItem(lsKey(), JSON.stringify(l)); } catch (x) { /* abaikan */ }
+        KF.st[KF.dlg.u] = Date.now(); tutupDlg(); toast("Konfirmasi terkirim. Terima kasih."); render();
+      } catch (er) {
+        var pm = String((er && er.message) || er); b.disabled = false;
+        say(pm === "terlalu-sering" ? "Terlalu sering mengirim. Coba lagi satu jam lagi." : pm === "aksi" ? "Server belum siap menerima konfirmasi. Beri tahu guru." : "Gagal mengirim (" + pm.slice(0, 60) + "). Periksa sinyal lalu coba lagi.");
+      }
+    }
+  });
+})();
 
 ;(function(){try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}catch(e){}})();
 </script>
