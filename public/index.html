@@ -4885,7 +4885,7 @@ function navKey() {
 }
 function peranNama() { return S.teacher ? "I Putu Agustina" : S.nama; }
 function inisial(n) { return String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase(); }
-var APP_V = "2.81.0";
+var APP_V = "2.82.0";
 function shell(content) {
   const menu = S.teacher ? MENU_GURU : MENU_SISWA, key = navKey(), lock = guardActive();
   const item = (m) => `<button type="button" class="sbi${m[0] === key ? " on" : ""}" data-act="nav" data-v="${m[0]}"${lock ? ' aria-disabled="true"' : ""}>${ico(m[2])}<span>${m[1]}</span></button>`;
@@ -23140,7 +23140,7 @@ document.addEventListener("change", function (e) { var t = e.target; if (!t || !
   function kgHtml() {
     var kl = KG.kl || KELAS[0];
     return '<div class="tg-card"><b>Kartu Siswa (PDF)</b><p class="hint">Cetak kartu siswa satu kelas: foto profil siswa (bila sudah mengganti foto), nama, kelas, NISN, mata pelajaran, dan PIN. Ukuran kartu 85,6 × 54 mm, 10 kartu per lembar A4.</p>' +
-      '<div class="row" style="gap:8px;flex-wrap:wrap"><select id="kgKelas" aria-label="Kelas">' + KELAS.map(function (k) { return "<option" + (k === kl ? " selected" : "") + ">" + esc(k) + "</option>"; }).join("") + '</select><button type="button" class="btn small" data-kg="buat"' + (KG.busy ? " disabled" : "") + ">" + (KG.busy ? "Menyusun…" : "Buat kartu kelas " + esc(kl)) + '</button></div>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><select id="kgKelas" aria-label="Kelas">' + KELAS.map(function (k) { return "<option" + (k === kl ? " selected" : "") + ">" + esc(k) + "</option>"; }).join("") + '</select><button type="button" class="btn small" data-kg="buat"' + (KG.busy ? " disabled" : "") + ">" + (KG.busy ? "Menyusun…" : "Buat kartu kelas " + esc(kl)) + '</button><button type="button" class="btn ghost small" data-kg="xls"' + (KG.busy ? " disabled" : "") + '>Unduh data kartu (Excel) kelas ' + esc(kl) + '</button></div>' +
       '<label class="tg-ck" style="margin-top:6px"><input type="checkbox" data-kg="pin"' + (KG.pin ? " checked" : "") + '> <span>Cantumkan PIN pada kartu (PIN hanya bisa dilihat saat dibuat; bila belum ada, PIN semua siswa kelas ini dibuat ulang)</span></label>' +
       '<p class="hint" id="kgMsg" role="status">' + esc(KG.msg) + '</p><div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn ghost small" data-kp="sinkron">Perbarui data QR nilai (semua kelas)</button></div><p class="hint" id="kpMsg" role="status">' + esc((window.__kp && window.__kp.pesan) || "") + '</p><p class="hint">QR pada kartu membuka halaman hasil belajar siswa (tanpa login, hanya lihat). Data diperbarui otomatis tiap 30 menit selama aplikasi guru terbuka, dan saat tombol di atas ditekan.</p></div>';
   }
@@ -23207,6 +23207,23 @@ document.addEventListener("change", function (e) { var t = e.target; if (!t || !
     } catch (er2) { KG.busy = false; KG.msg = "Kartu belum bisa dibuat: " + ((er2 && er2.message) || er2); kgPaint(); }
   }
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest('[data-kg="buat"]'); if (!b || !S.teacher || KG.busy) return; e.stopImmediatePropagation(); buatKartu(); }, true);
+  async function xlsKartu() {
+    var kl = KG.kl || KELAS[0], daftar = ((S.roster && S.roster[kl]) || []).slice(); if (!daftar.length) { KG.msg = "Daftar siswa kelas " + kl + " kosong."; kgPaint(); return; }
+    var pins = null, PGx = window.__PG;
+    if (KG.pin) {
+      if (PGx && PGx.pins && PGx.kl === kl && Object.keys(PGx.pins).length >= daftar.length) pins = PGx.pins;
+      else {
+        if (!confirm("PIN hanya bisa dilihat saat dibuat. Buat ulang PIN semua siswa kelas " + kl + " untuk dimasukkan ke Excel? PIN lama tidak berlaku lagi. (Batal = Excel tanpa PIN)")) pins = null;
+        else { KG.busy = true; KG.msg = "Membuat PIN…"; kgPaint(); try { var j = await syncCall(syncUrl(), { a: "pin", mode: "set", kl: kl, daftar: daftar, timpa: 1 }, 40000); pins = j.pins || {}; if (PGx) { PGx.kl = kl; PGx.pins = pins; } } catch (er) { KG.msg = "PIN belum bisa dibuat (" + ((er && er.message) || er) + "). Excel dibuat tanpa PIN."; pins = null; } }
+      }
+    }
+    KG.busy = true; KG.msg = "Menyiapkan data kartu…"; kgPaint();
+    var qrs = {}; try { qrs = await window.__kp.tautan(kl, daftar); } catch (eq) { qrs = {}; }
+    var kol = ["No", "Nama", "Kelas", "NISN", "Mata Pelajaran", "PIN", "Tautan Hasil Belajar (QR)"], rows = daftar.map(function (n, i) { return [i + 1, n, kl, (typeof nisnOf === "function" ? nisnOf(kl, n) : ""), mapel(), pins ? (pins[n] || "") : "", qrs[n] || ""]; });
+    var ok = unduhFile("kartu-siswa-" + kl + "-" + new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xlsxBuat([{ nama: "Kartu Siswa " + kl, rows: [kol].concat(rows), lebar: [5, 34, 8, 14, 34, 10, 60], hdr: 0 }]));
+    KG.busy = false; KG.msg = ok ? "Excel kelas " + kl + " diunduh (" + daftar.length + " siswa" + (pins ? ", dengan PIN" : ", tanpa PIN") + ")." : "Unduhan tidak didukung di tampilan ini."; kgPaint();
+  }
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest('[data-kg="xls"]'); if (!b || !S.teacher || KG.busy) return; e.stopImmediatePropagation(); xlsKartu(); }, true);
   window.__kartuTest = { gambarKartu: gambarKartu, pdfGambar: pdfGambar };
 })();
 
